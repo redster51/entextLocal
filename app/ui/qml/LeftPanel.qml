@@ -61,6 +61,10 @@ Item {
 
                         ScrollBar.vertical: ScrollBar {
                             id: sourceScrollBar
+                            parent: sourceScroll
+                            x: sourceScroll.mirrored ? 0 : sourceScroll.width - width
+                            y: sourceScroll.topPadding
+                            height: sourceScroll.availableHeight
                             policy: ScrollBar.AsNeeded
                             contentItem: Rectangle {
                                 implicitWidth: root.pal.scrollBarWidth
