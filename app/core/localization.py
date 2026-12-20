@@ -21,6 +21,7 @@ RUSSIAN = {
     "Learned": "Изученные",
     "Export table": "Экспорт таблицы",
     "Import table": "Импорт таблицы",
+        "Group by lemmas": "Группировать по леммам",
     "Word": "Слово",
     "Count": "Частота",
     "Translation": "Перевод",

@@ -17,12 +17,15 @@ class VocabularyPanelBridge(QObject):
     wordClicked = Signal(str)
     translationClicked = Signal(str)
     actionClicked = Signal(str)
+    groupActionClicked = Signal("QVariantList")
     rowPressed = Signal(int, str, bool, bool)
+    groupPressed = Signal(int, bool, bool)
     rowsDragged = Signal(int, int)
     primaryActionRequested = Signal()
     clearSelectionRequested = Signal()
     removeSelectedRequested = Signal()
     selectAllRequested = Signal()
+    groupingRequested = Signal()
 
     # controller -> QML notifications
     tabChanged = Signal()
@@ -50,6 +53,7 @@ class VocabularyPanelBridge(QObject):
         self._primary_action_enabled = False
         self._can_clear = False
         self._can_remove = False
+        self._grouped = False
 
     # ------------------------------------------------------------------
     # Controller-facing model helpers
@@ -113,7 +117,13 @@ class VocabularyPanelBridge(QObject):
 
     @Slot(int, str, bool, bool)
     def pressRow(self, index, cell, ctrl, shift):
+        if self._model.is_group(index):
+            self.groupPressed.emit(index, ctrl, shift)
+            return
         self.rowPressed.emit(index, cell, ctrl, shift)
+
+    def group_words(self, index):
+        return self._model.group_words_at(index)
 
     @Slot(int, int)
     def dragRows(self, start, end):
@@ -133,9 +143,22 @@ class VocabularyPanelBridge(QObject):
 
     @Slot(int)
     def clickAction(self, index):
+        if self._model.is_group(index):
+            words = self._model.group_words_at(index)
+            if words:
+                self.groupActionClicked.emit(words)
+            return
         word = self._model.word_at(index)
         if word:
             self.actionClicked.emit(word)
+
+    @Slot(int)
+    def toggleGroup(self, index):
+        self._model.toggle_group(index)
+
+    @Slot()
+    def toggleGrouping(self):
+        self.groupingRequested.emit()
 
     @Slot()
     def primaryAction(self):
@@ -212,6 +235,10 @@ class VocabularyPanelBridge(QObject):
     def canRemoveSelection(self):
         return self._can_remove
 
+    @Property(bool, notify=buttonsChanged)
+    def grouped(self):
+        return self._grouped
+
     # ------------------------------------------------------------------
     # Controller-facing setters
     # ------------------------------------------------------------------
@@ -256,4 +283,12 @@ class VocabularyPanelBridge(QObject):
         self._primary_action_enabled = bool(primary_enabled)
         self._can_clear = bool(can_clear)
         self._can_remove = bool(can_remove)
+        self.buttonsChanged.emit()
+
+    def set_grouped(self, grouped):
+        grouped = bool(grouped)
+        if grouped == self._grouped:
+            return
+        self._grouped = grouped
+        self._model.set_grouped(grouped)
         self.buttonsChanged.emit()

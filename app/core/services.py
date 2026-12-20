@@ -6,7 +6,7 @@ vocabulary actions.
 """
 from . import documents, storage
 from .library import WordLibrary
-from .translations import TranslationManager
+from .translations import TranslationManager, short_translation
 
 
 class EnTextService:
@@ -49,6 +49,18 @@ class EnTextService:
 
     def entry(self, word):
         return self.translator.entry(word)
+
+    def lemma(self, word):
+        return self.translator.lemma(word)
+
+    def lemma_translation(self, word, translations):
+        lemma = self.translator.lemma(word)
+        translation = translations.get(lemma, "")
+        if not translation:
+            _matched, definition = self.translator.entry(lemma)
+            if definition:
+                translation = short_translation(definition)
+        return lemma, translation
 
     def entries(self, tab, query, translations, sort, reverse, scope):
         return self.library.entries(tab, query, translations, sort, reverse, scope)

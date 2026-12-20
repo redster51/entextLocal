@@ -12,6 +12,10 @@ Item {
 
     SplitView.minimumWidth: 430
 
+    function arrowCol(total) {
+        if (!root.vb.grouped) return 0
+        return Math.round(pal.iconSize + pal.inputPadX * 2)
+    }
     function speakerCol(total) {
         return Math.max(0, Math.min(pal.speakerWidth, Math.round(total * 0.10)))
     }
@@ -22,11 +26,11 @@ Item {
         return Math.max(48, Math.min(pal.actionWidth, Math.round(total * 0.25)))
     }
     function wordCol(total) {
-        var remaining = total - speakerCol(total) - countCol(total) - actionCol(total)
+        var remaining = total - arrowCol(total) - speakerCol(total) - countCol(total) - actionCol(total)
         return Math.max(40, Math.round(Math.max(80, remaining) * 0.43))
     }
     function translationCol(total) {
-        var remain = total - speakerCol(total) - countCol(total) - actionCol(total) - wordCol(total)
+        var remain = total - arrowCol(total) - speakerCol(total) - countCol(total) - actionCol(total) - wordCol(total)
         return Math.max(20, Math.round(remain))
     }
 
@@ -62,6 +66,11 @@ Item {
                     text: root.texts["Export table"]
                     onClicked: root.vb.exportTable()
                 }
+                AppButton {
+                    text: root.texts["Group by lemmas"]
+                    isActive: root.vb.grouped
+                    onClicked: root.vb.toggleGrouping()
+                }
             }
 
             RowLayout {
@@ -92,6 +101,7 @@ Item {
                 Row {
                     anchors.fill: parent
                     spacing: 0
+                    Item { width: root.arrowCol(parent.width); height: parent.height }
                     Item { width: root.speakerCol(parent.width); height: parent.height }
                     HeaderCell {
                         width: root.wordCol(parent.width)

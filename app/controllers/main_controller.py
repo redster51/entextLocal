@@ -51,6 +51,7 @@ class MainController(QObject):
         self.selected = set()
         self._selection_anchor = None
         self.rows_data = []
+        self.grouped = False
         self.sort_column = state["sort_column"]
         self.sort_reverse = state["sort_reverse"]
         self.last_click_word = None
@@ -98,12 +99,15 @@ class MainController(QObject):
         self.vocabulary.wordClicked.connect(self._on_word_clicked)
         self.vocabulary.translationClicked.connect(self._on_translation_clicked)
         self.vocabulary.actionClicked.connect(self._on_action_clicked)
+        self.vocabulary.groupActionClicked.connect(self._on_group_action_clicked)
         self.vocabulary.rowPressed.connect(self._on_row_pressed)
+        self.vocabulary.groupPressed.connect(self._on_group_row_pressed)
         self.vocabulary.rowsDragged.connect(self._on_rows_dragged)
         self.vocabulary.primaryActionRequested.connect(self.toggle_selected)
         self.vocabulary.clearSelectionRequested.connect(self.clear_selection)
         self.vocabulary.removeSelectedRequested.connect(self.remove_selected)
         self.vocabulary.selectAllRequested.connect(self._select_all)
+        self.vocabulary.groupingRequested.connect(self.toggle_grouping)
 
         self.window.escapeRequested.connect(self._on_escape)
         self.window.zoomInRequested.connect(lambda: self._zoom_by(1))
@@ -323,6 +327,12 @@ class MainController(QObject):
         rows = []
         for word, count in entries:
             translation = translations.get(word, "")
+            if self.grouped:
+                lemma, lemma_translation = self.service.lemma_translation(
+                    word, translations
+                )
+            else:
+                lemma, lemma_translation = word, translation
             rows.append({
                 "word": word,
                 "count": count,
@@ -330,6 +340,8 @@ class MainController(QObject):
                 "action": action_label,
                 "translated": bool(translation),
                 "selected": word in self.selected,
+                "lemma": lemma,
+                "lemma_translation": lemma_translation or "—",
             })
         self.vocabulary.set_model_rows(rows)
         self._update_stats(scope)
@@ -339,14 +351,23 @@ class MainController(QObject):
         counts = self.service.counts
         learned = self.service.learned
         if scope is None:
-            to_learn = len(counts) - len(learned)
+            to_learn_words = [word for word in counts if word not in learned]
         else:
-            to_learn = sum(
-                1 for word in scope if word in counts and word not in learned
-            )
+            to_learn_words = [
+                word for word in scope if word in counts and word not in learned
+            ]
+        learned_words = learned
+        if self.grouped:
+            to_learn = len({self.service.lemma(word) for word in to_learn_words})
+            learned_count = len({
+                self.service.lemma(word) for word in learned_words
+            })
+        else:
+            to_learn = len(to_learn_words)
+            learned_count = len(learned_words)
         self.vocabulary.set_tab_labels(
             f"{self._tr('To learn')}  {to_learn}",
-            f"{self._tr('Learned')}  {len(learned)}",
+            f"{self._tr('Learned')}  {learned_count}",
         )
 
     def _update_sort_headings(self):
@@ -417,6 +438,8 @@ class MainController(QObject):
         if index < 0 or index >= len(words):
             return
         word = words[index]
+        if not word:
+            return
         if cell == "speaker":
             speak(word)
             return
@@ -427,7 +450,7 @@ class MainController(QObject):
         anchor_index = words.index(anchor) if anchor in words else index
         if shift:
             first, last = sorted((anchor_index, index))
-            self.selected = set(words[first:last + 1])
+            self.selected = {item for item in words[first:last + 1] if item}
         elif ctrl:
             if word in self.selected:
                 self.selected.discard(word)
@@ -440,6 +463,23 @@ class MainController(QObject):
         self.vocabulary.set_selected_words(self.selected)
         self._update_selection_ui()
 
+    def _on_group_row_pressed(self, index, ctrl, shift):
+        words = self.vocabulary.group_words(index)
+        if not words:
+            return
+        if ctrl:
+            if all(word in self.selected for word in words):
+                self.selected.difference_update(words)
+            else:
+                self.selected.update(words)
+        elif shift:
+            self.selected.update(words)
+        else:
+            self.selected = set(words)
+        self._selection_anchor = words[0]
+        self.vocabulary.set_selected_words(self.selected)
+        self._update_selection_ui()
+
     def _on_rows_dragged(self, start, end):
         words = self.vocabulary.rows_words()
         first, last = sorted((int(start), int(end)))
@@ -447,9 +487,15 @@ class MainController(QObject):
         last = min(len(words) - 1, last)
         if first > last:
             return
-        self.selected = set(words[first:last + 1])
+        self.selected = {item for item in words[first:last + 1] if item}
         self.vocabulary.set_selected_words(self.selected)
         self._update_selection_ui()
+
+    def toggle_grouping(self):
+        self.grouped = not self.grouped
+        self.selected.clear()
+        self.vocabulary.set_grouped(self.grouped)
+        self._refresh()
 
     def switch_tab(self, tab):
         if tab not in ("all", "learned"):
@@ -510,6 +556,24 @@ class MainController(QObject):
         self.selected.discard(word)
         self._refresh()
         self.source.set_status_text(self._tr("Updated '{word}'.", word=word))
+
+    def _on_group_action_clicked(self, words):
+        words = {word for word in words if word}
+        if not words:
+            return
+        if self.current_tab == "all":
+            self.service.mark_learned(words)
+            message = self._tr(
+                "Marked {count} words as learned.", count=len(words)
+            )
+        else:
+            self.service.mark_unlearned(words)
+            message = self._tr(
+                "Moved {count} words back to the learning list.", count=len(words)
+            )
+        self.selected.difference_update(words)
+        self._refresh()
+        self.source.set_status_text(message)
 
     def toggle_selected(self):
         if self.current_tab == "all":

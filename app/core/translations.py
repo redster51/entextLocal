@@ -87,6 +87,31 @@ def lemma_candidates(word, source_language="eng"):
     return (lemmatize(word, lang=language),)
 
 
+def lemma_of(word, source_language="eng", translations=None):
+    word = str(word).lower()
+    if source_language == "eng":
+        candidates = []
+        for candidate in lemma_candidates(word, "eng"):
+            candidate = str(candidate).lower()
+            if candidate and candidate not in candidates:
+                candidates.append(candidate)
+        differing = [candidate for candidate in candidates if candidate != word]
+        if translations:
+            for candidate in differing:
+                if candidate in translations:
+                    return candidate
+        if differing:
+            return differing[0]
+        return word
+    language = SIMPLEMMA_LANGUAGES.get(source_language)
+    if not language:
+        return word
+    from simplemma import lemmatize
+
+    lemma = str(lemmatize(word, lang=language) or "").lower()
+    return lemma or word
+
+
 def lookup_translation(word, translations, source_language="eng"):
     word = word.lower()
     if word in translations:
@@ -161,6 +186,7 @@ class TranslationManager:
         self.full_translations = {}
         self.translations = {}
         self._entry_cache = {}
+        self._lemma_cache = {}
         self.error = None
         if dictionary_name:
             self.full_translations, self.error = load_translations(dictionary_name)
@@ -185,6 +211,7 @@ class TranslationManager:
         self.full_translations = translations
         self.translations = {}
         self._entry_cache.clear()
+        self._lemma_cache.clear()
         self.error = None
         return None
 
@@ -200,6 +227,15 @@ class TranslationManager:
 
     def entry(self, word):
         return self._entry(word)
+
+    def lemma(self, word):
+        word = str(word).lower()
+        key = (self.dictionary_name, word)
+        cached = self._lemma_cache.get(key)
+        if cached is None:
+            cached = lemma_of(word, self.source_language, self.full_translations)
+            self._lemma_cache[key] = cached
+        return cached
 
     def update(self, words):
         self.translations = {

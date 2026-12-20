@@ -8,11 +8,13 @@ Rectangle {
     property int rowIndex: index
     readonly property bool hovered: panel !== null && panel.hoveredIndex === rowIndex
     readonly property string hoverCell: hovered && panel !== null ? panel.hoveredCell : ""
+    readonly property bool isGroup: model.kind === "group"
+    readonly property int arrowWidth: panel ? panel.arrowCol(width) : 20
     readonly property int speakerWidth: panel ? panel.speakerCol(width) : 40
     readonly property int countWidth: panel ? panel.countCol(width) : 95
     readonly property int actionWidth: panel ? panel.actionCol(width) : 125
     readonly property int wordColumnWidth: panel ? panel.wordCol(width) : 120
-    readonly property int translationWidth: Math.max(20, width - speakerWidth - countWidth - actionWidth - wordColumnWidth)
+    readonly property int translationWidth: Math.max(20, width - arrowWidth - speakerWidth - countWidth - actionWidth - wordColumnWidth)
 
     width: ListView.view ? ListView.view.width : 100
     height: pal.rowHeight
@@ -21,9 +23,10 @@ Rectangle {
          : (index % 2 === 1 ? pal.zebra : pal.row))
 
     function cellAt(x) {
-        if (x < speakerWidth) return "speaker"
-        if (x < speakerWidth + wordColumnWidth) return "word"
-        if (x < speakerWidth + wordColumnWidth + countWidth) return "count"
+        if (x < arrowWidth) return "arrow"
+        if (x < arrowWidth + speakerWidth) return "speaker"
+        if (x < arrowWidth + speakerWidth + wordColumnWidth) return "word"
+        if (x < arrowWidth + speakerWidth + wordColumnWidth + countWidth) return "count"
         if (x < width - actionWidth) return "translation"
         return "action"
     }
@@ -31,6 +34,20 @@ Rectangle {
     Row {
         anchors.fill: parent
         spacing: 0
+
+        Item {
+            width: row.arrowWidth
+            height: parent.height
+            Text {
+                visible: row.isGroup || model.groupLemma.length > 0
+                anchors.centerIn: parent
+                text: row.isGroup
+                      ? (model.expanded === true ? "▾" : "▸")
+                      : (model.lastChild === true ? "|_" : "|-")
+                color: row.pal.accent
+                font.pixelSize: row.pal.fontBase
+            }
+        }
 
         Item {
             width: row.speakerWidth
@@ -48,9 +65,9 @@ Rectangle {
             width: row.wordColumnWidth
             height: parent.height
             verticalAlignment: Text.AlignVCenter
-            leftPadding: row.pal.inputPadX
+            leftPadding: row.pal.inputPadX + (row.panel && row.panel.grouped && model.groupLemma.length > 0 ? row.pal.iconSize * 0.5 : 0)
             rightPadding: row.pal.inputPadX
-            text: model.word
+            text: row.isGroup ? model.word + " (" + model.members + ")" : model.word
             color: row.pal.text
             font.pixelSize: row.pal.fontBase
             elide: Text.ElideRight
@@ -96,6 +113,7 @@ Rectangle {
         id: rowMouse
         anchors.fill: parent
         hoverEnabled: true
+        preventStealing: true
         property string pressedCell: ""
         property bool dragging: false
         property bool modifiedClick: false
@@ -104,6 +122,7 @@ Rectangle {
 
         cursorShape: {
             var cell = row.cellAt(mouseX)
+            if (cell === "arrow" && row.isGroup) return Qt.PointingHandCursor
             if (cell === "speaker" || cell === "action") return Qt.PointingHandCursor
             if (cell === "translation" && model.translated === true) return Qt.PointingHandCursor
             return Qt.ArrowCursor
@@ -120,7 +139,7 @@ Rectangle {
                 row.panel.hoveredIndex = row.rowIndex
                 row.panel.hoveredCell = row.cellAt(mouse.x)
             }
-            if (pressed && pressedCell !== "speaker" && pressedCell !== "action") {
+            if (pressed && pressedCell !== "speaker" && pressedCell !== "action" && pressedCell !== "arrow") {
                 if (!dragging
                     && Math.abs(mouse.x - pressX) + Math.abs(mouse.y - pressY) > 4) {
                     dragging = true
@@ -145,7 +164,9 @@ Rectangle {
             pressY = mouse.y
             dragging = false
             modifiedClick = (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0
-            if (cell === "speaker") {
+            if (cell === "arrow" && row.isGroup) {
+                row.vb.toggleGroup(row.rowIndex)
+            } else if (cell === "speaker") {
                 row.vb.speakRow(row.rowIndex)
             } else if (cell === "action") {
                 row.vb.clickAction(row.rowIndex)
@@ -161,7 +182,7 @@ Rectangle {
             dragging = false
             if (wasDragging) return
             var cell = row.cellAt(mouse.x)
-            if (cell === "speaker" || cell === "action") return
+            if (cell === "speaker" || cell === "action" || cell === "arrow") return
             if (cell === "translation") {
                 if (!modifiedClick) row.vb.clickTranslation(row.rowIndex)
             } else if (!modifiedClick) {
