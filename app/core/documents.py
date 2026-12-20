@@ -1,13 +1,6 @@
 import os
 import re
 
-import docx
-import ebooklib
-import html2text
-from ebooklib import epub
-from pypdf import PdfReader
-from striprtf.striprtf import rtf_to_text
-
 from .localization import tr
 
 
@@ -31,14 +24,20 @@ FILE_TYPES = [
     ("All files", "*.*"),
 ]
 
+PLAIN_TEXT_EXTENSIONS = {
+    "", ".txt", ".text", ".log", ".md", ".markdown", ".csv", ".tsv",
+    ".json", ".xml", ".yml", ".yaml", ".py", ".js", ".ts", ".c", ".h",
+    ".cpp", ".java", ".cs", ".go", ".rs", ".rb", ".php", ".sh", ".bat",
+    ".ini", ".cfg", ".conf", ".srt", ".tex",
+}
+
 
 def extract_words(text):
-    words = []
-    for match in TOKEN_RE.finditer(text):
-        token = match.group(0)
-        if not DIGIT_RE.search(token):
-            words.append(token.lower())
-    return words
+    return [
+        match.group(0).lower()
+        for match in TOKEN_RE.finditer(text)
+        if not DIGIT_RE.search(match.group(0))
+    ]
 
 
 def _read_text_bytes(path):
@@ -53,6 +52,8 @@ def _read_text_bytes(path):
 
 
 def _html_to_text(raw):
+    import html2text
+
     converter = html2text.HTML2Text()
     converter.ignore_links = True
     converter.ignore_images = True
@@ -60,16 +61,21 @@ def _html_to_text(raw):
 
 
 def _extract_pdf(path):
+    import pymupdf
+
     parts = []
-    for page in PdfReader(path).pages:
-        try:
-            parts.append(page.extract_text() or "")
-        except Exception:
-            parts.append("")
+    with pymupdf.open(path) as document:
+        for page in document.pages:
+            try:
+                parts.append(page.get_text() or "")
+            except Exception:
+                parts.append("")
     return "\n".join(parts)
 
 
 def _extract_docx(path):
+    import docx
+
     document = docx.Document(path)
     parts = [paragraph.text for paragraph in document.paragraphs]
     for table in document.tables:
@@ -79,6 +85,9 @@ def _extract_docx(path):
 
 
 def _extract_epub(path):
+    import ebooklib
+    from ebooklib import epub
+
     book = epub.read_epub(path)
     parts = []
     for item in book.get_items_of_type(ebooklib.ITEM_DOCUMENT):
@@ -90,15 +99,15 @@ def _extract_epub(path):
     return "\n".join(parts)
 
 
+def _extract_rtf(path):
+    from striprtf.striprtf import rtf_to_text
+
+    return rtf_to_text(_read_text_bytes(path))
+
+
 def extract_text_from_file(path, language="en"):
     extension = os.path.splitext(path)[1].lower()
-    plain_extensions = {
-        "", ".txt", ".text", ".log", ".md", ".markdown", ".csv", ".tsv",
-        ".json", ".xml", ".yml", ".yaml", ".py", ".js", ".ts", ".c", ".h",
-        ".cpp", ".java", ".cs", ".go", ".rs", ".rb", ".php", ".sh", ".bat",
-        ".ini", ".cfg", ".conf", ".srt", ".tex",
-    }
-    if extension in plain_extensions:
+    if extension in PLAIN_TEXT_EXTENSIONS:
         return _read_text_bytes(path)
     if extension == ".pdf":
         return _extract_pdf(path)
@@ -107,7 +116,7 @@ def extract_text_from_file(path, language="en"):
     if extension == ".epub":
         return _extract_epub(path)
     if extension == ".rtf":
-        return rtf_to_text(_read_text_bytes(path))
+        return _extract_rtf(path)
     if extension in (".html", ".htm", ".xhtml"):
         return _html_to_text(_read_text_bytes(path))
     if extension == ".lit":

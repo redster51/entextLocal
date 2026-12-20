@@ -1,14 +1,16 @@
 RUSSIAN = {
-    "Text Scanner": "Сканер текста",
-    "No words selected": "Слова не выбраны",
+    "EnText": "EnText",
+    "No document loaded": "Документ не загружен",
+    "Pasted or edited text": "Вставленный или изменённый текст",
     "Open a document or paste text to begin.": "Откройте документ или вставьте текст, чтобы начать.",
     "Open document": "Открыть документ",
     "New workspace": "Новая рабочая область",
     "Rescan text  (F5)": "Сканировать заново  (F5)",
+    "Rescan text": "Повторное сканирование",
     "Info": "Справка",
-    "About Text Scanner": "О программе",
-    "Text Scanner creates a frequency-sorted vocabulary from documents or pasted text. You can edit the source, track learned words, view translations, and import or export CSV tables.":
-        "Text Scanner создаёт словарь с сортировкой по частоте из документов или вставленного текста. Вы можете редактировать источник, отмечать изученные слова, просматривать переводы и импортировать или экспортировать CSV-таблицы.",
+    "About EnText (https://github.com/valadyan/entextLocal)": "О программе EnText (https://github.com/valadyan/entextLocal)",
+    "EnText creates a frequency-sorted vocabulary from documents or pasted text. You can edit the source, track learned words, view translations, and import or export CSV tables.":
+        "EnText создаёт словарь с сортировкой по частоте из документов или вставленного текста. Вы можете редактировать источник, отмечать изученные слова, просматривать переводы и импортировать или экспортировать CSV-таблицы.",
     "How to use": "Как пользоваться",
     "1. Open a document or paste text into the source editor.\n2. Press Rescan text or F5 after editing.\n3. Click a word to find its occurrences; click a translation for the full entry.\n4. Select words to mark them learned, return them to the learning list, or remove them.":
         "1. Откройте документ или вставьте текст в редактор.\n2. После редактирования нажмите «Сканировать заново» или F5.\n3. Нажмите на слово, чтобы найти его вхождения; нажмите на перевод, чтобы открыть полную статью.\n4. Выберите слова, чтобы отметить их изученными, вернуть к изучению или удалить.",
@@ -34,21 +36,24 @@ RUSSIAN = {
         "Не удалось загрузить «{name}»:\n{error}\n\nПредыдущий словарь остаётся активным.",
     "Using {dictionary}: {count} entries.": "Используется {dictionary}. Записей: {count}.",
     " · unsaved scan changes": " · есть несканированные изменения",
-    "Pasted or edited text": "Вставленный или изменённый текст",
-    "No document loaded": "Документ не загружен",
     "{name} · {lines} lines · {characters} characters{suffix}":
         "{name} · строк: {lines} · символов: {characters}{suffix}",
     "{name} · lines {start}-{end} of {total} · {characters} characters{suffix}":
         "{name} · строки {start}-{end} из {total} · символов: {characters}{suffix}",
     "Your word list is empty": "Список слов пуст",
+    "Drop text here or paste it": "Перетащите текст сюда или вставьте его",
+    "No matches": "Ничего не найдено",
+    "Nothing here yet": "Здесь пока пусто",
     "{occurrences} occurrences · {translated} translated":
         "Вхождений: {occurrences} · переведено: {translated}",
     " · of {total} total": " · всего слов: {total}",
     " · selection": " · выделенный фрагмент",
-    "{count} selected": "Выбрано: {count}",
+    "Selected: {count} · Esc to clear": "Выбрано: {count} · Esc — снять",
     "Updated '{word}'.": "Слово «{word}» обновлено.",
     "Translation: {title}": "Перевод: {title}",
     "Close": "Закрыть",
+    "Copy": "Копировать",
+    "Copied": "Скопировано",
     "'{word}' is not present in the current source text.":
         "Слова «{word}» нет в текущем исходном тексте.",
     "'{word}': occurrence {occurrence} of {total}":
@@ -70,7 +75,6 @@ RUSSIAN = {
     "No words found in the text.": "В тексте не найдено слов.",
     "Loaded {name}: {unique} unique words, {occurrences} occurrences.":
         "Загружен {name}: уникальных слов — {unique}, вхождений — {occurrences}.",
-    "Rescan text": "Повторное сканирование",
     "Paste or open some text first.": "Сначала вставьте или откройте текст.",
     "Scan complete: {count} unique words.": "Сканирование завершено: уникальных слов — {count}.",
     "CSV files": "Файлы CSV",
@@ -110,8 +114,22 @@ RUSSIAN = {
     "Swedish": "Шведский",
     "Chinese": "Китайский",
     "Loading {name}...": "Читаем {name}...",
-    "Preparing dictionary": "Готовим словарь"
+    "Preparing dictionary": "Готовим словарь",
+    "Processing": "Обработка",
+    "OK": "ОК",
+    "Yes": "Да",
+    "No": "Нет",
+    "Filter words": "Фильтр слов",
+    "Clear filter": "Очистить фильтр",
+    "Speaker: {word}": "Произнести «{word}»",
+    "Source text": "Исходный текст",
+    "Vocabulary": "Словарь",
+    "Dictionary": "Словарь",
 }
+
+
+def texts_map(language):
+    return {key: tr(language, key) for key in RUSSIAN}
 
 
 def tr(language, text, **values):

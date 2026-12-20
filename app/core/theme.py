@@ -21,6 +21,7 @@ LIGHT = {
     "danger_bg": "#fff1f0",
     "danger_hover": "#ffe0dd",
     "untranslated": "#98a2b3",
+    "overlay": "#b3000000",
 }
 
 DARK = {
@@ -46,4 +47,5 @@ DARK = {
     "danger_bg": "#3a2428",
     "danger_hover": "#4b2a30",
     "untranslated": "#727e8e",
+    "overlay": "#99000000",
 }

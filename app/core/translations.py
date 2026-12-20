@@ -1,8 +1,9 @@
 import gzip
 import os
 import re
-import sys
 import zlib
+
+from ..config import resource_path
 
 
 DICTS_DIR = "dicts"
@@ -14,12 +15,23 @@ LANGUAGE_NAMES = {
     "nld": "Dutch", "pol": "Polish", "rus": "Russian", "spa": "Spanish",
     "swe": "Swedish", "zho": "Chinese",
 }
+SIMPLEMMA_LANGUAGES = {
+    "cat": "ca", "ces": "cs", "deu": "de", "ell": "el", "fra": "fr",
+    "ita": "it", "nld": "nl", "pol": "pl", "spa": "es", "swe": "sv",
+}
+NUMBER_STRIP_RE = re.compile(r"^\s*\d+\.\s*")
+LEADING_PAREN_RE = re.compile(r"^(?:\([^)]*\)\s*)+")
+CYRILLIC_WORD_RE = re.compile(r"[\u0400-\u04ff][\u0400-\u04ff\u0301'’-]*")
+_LEMMATIZER = None
 
 
-def resource_path(relative_path):
-    if hasattr(sys, "_MEIPASS"):
-        return os.path.join(sys._MEIPASS, relative_path)
-    return os.path.join(os.path.abspath("."), relative_path)
+def _english_lemmatizer():
+    global _LEMMATIZER
+    if _LEMMATIZER is None:
+        from lemminflect import Lemmatizer
+
+        _LEMMATIZER = Lemmatizer()
+    return _LEMMATIZER
 
 
 def available_dictionaries():
@@ -60,19 +72,12 @@ def _decode_dict_number(value):
     return number
 
 
-SIMPLEMMA_LANGUAGES = {
-    "cat": "ca", "ces": "cs", "deu": "de", "ell": "el", "fra": "fr",
-    "ita": "it", "nld": "nl", "pol": "pl", "spa": "es", "swe": "sv",
-}
-
-
 def lemma_candidates(word, source_language="eng"):
     if source_language == "eng":
-        from lemminflect import getLemma
-
+        lemmatizer = _english_lemmatizer()
         candidates = []
         for upos in ("NOUN", "VERB", "ADJ", "ADV"):
-            candidates.extend(getLemma(word, upos=upos))
+            candidates.extend(lemmatizer.getLemma(word, upos=upos))
         return dict.fromkeys(candidates)
     language = SIMPLEMMA_LANGUAGES.get(source_language)
     if not language:
@@ -95,10 +100,10 @@ def lookup_translation(word, translations, source_language="eng"):
 
 def short_translation(definition):
     for line in definition.splitlines():
-        line = re.sub(r"^\s*\d+\.\s*", "", line)
+        line = NUMBER_STRIP_RE.sub("", line)
         line = re.split(r"[,;]", line, maxsplit=1)[0].strip()
-        line = re.sub(r"^(?:\([^)]*\)\s*)+", "", line)
-        match = re.match(r"[\u0400-\u04ff][\u0400-\u04ff\u0301'’-]*", line)
+        line = LEADING_PAREN_RE.sub("", line)
+        match = CYRILLIC_WORD_RE.match(line)
         if match:
             return match.group().replace("\u0301", "").strip("-'’")
     return ""
@@ -130,12 +135,14 @@ def _load_dict_translations(index_path, data_path):
 
 
 def load_translations(dictionary_name=DEFAULT_DICTIONARY):
-    if dictionary_name not in {name for name, label in available_dictionaries()}:
+    if dictionary_name not in {name for name, _label in available_dictionaries()}:
         return {}, f'Unknown dictionary "{dictionary_name}".'
-    base_path = os.path.join(DICTS_DIR, dictionary_name, dictionary_name)
+    base_path = resource_path(
+        os.path.join(DICTS_DIR, dictionary_name, dictionary_name)
+    )
     try:
         return _load_dict_translations(
-            resource_path(base_path + ".index"), resource_path(base_path + ".dict.dz")
+            base_path + ".index", base_path + ".dict.dz"
         ), None
     except (OSError, ValueError, EOFError, zlib.error) as error:
         return {}, str(error)
@@ -144,8 +151,7 @@ def load_translations(dictionary_name=DEFAULT_DICTIONARY):
 class TranslationManager:
     def __init__(self, dictionary_name=DEFAULT_DICTIONARY):
         self.dictionaries = available_dictionaries()
-        self.dictionary_labels = {label: name for name, label in self.dictionaries}
-        dictionary_names = {name for name, label in self.dictionaries}
+        dictionary_names = {name for name, _label in self.dictionaries}
         if not isinstance(dictionary_name, str) or dictionary_name not in dictionary_names:
             dictionary_name = (
                 DEFAULT_DICTIONARY if DEFAULT_DICTIONARY in dictionary_names
@@ -154,20 +160,22 @@ class TranslationManager:
         self.dictionary_name = dictionary_name
         self.full_translations = {}
         self.translations = {}
-        self._translation_cache = {}
+        self._entry_cache = {}
+        self.error = None
         if dictionary_name:
             self.full_translations, self.error = load_translations(dictionary_name)
         else:
             self.error = 'No valid dictionaries found in "dicts".'
 
     @property
-    def dictionary_label(self):
-        return next(
-            (label for name, label in self.dictionaries if name == self.dictionary_name), ""
-        )
+    def source_language(self):
+        return self.dictionary_name.partition("-")[0]
 
-    def name_for_label(self, label):
-        return self.dictionary_labels.get(label)
+    def dictionary_label(self, dictionary_name=None):
+        name = self.dictionary_name if dictionary_name is None else dictionary_name
+        return next(
+            (label for candidate, label in self.dictionaries if candidate == name), ""
+        )
 
     def switch(self, dictionary_name):
         translations, error = load_translations(dictionary_name)
@@ -176,17 +184,19 @@ class TranslationManager:
         self.dictionary_name = dictionary_name
         self.full_translations = translations
         self.translations = {}
-        self._translation_cache.clear()
+        self._entry_cache.clear()
         self.error = None
         return None
 
     def _entry(self, word):
-        if word not in self._translation_cache:
-            self._translation_cache[word] = lookup_translation(
-                word, self.full_translations,
-                source_language=self.dictionary_name.partition("-")[0],
+        key = (self.dictionary_name, word)
+        entry = self._entry_cache.get(key)
+        if entry is None:
+            entry = lookup_translation(
+                word, self.full_translations, source_language=self.source_language
             )
-        return self._translation_cache[word]
+            self._entry_cache[key] = entry
+        return entry
 
     def entry(self, word):
         return self._entry(word)

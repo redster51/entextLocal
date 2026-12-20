@@ -2,8 +2,7 @@ import csv
 import json
 import os
 
-
-STATE_FILE = "state.json"
+from ..config import STATE_FILE
 
 
 def normalize_state(state):
@@ -40,6 +39,12 @@ def normalize_state(state):
     geometry = state.get("geometry", "")
     text = state.get("text", "")
     source_path = state.get("source_path", "")
+    sort_column = state.get("sort_column", "count")
+    if sort_column not in ("word", "count", "translation"):
+        sort_column = "count"
+    sort_reverse = state.get("sort_reverse", True)
+    if not isinstance(sort_reverse, bool):
+        sort_reverse = True
     return {
         "geometry": geometry if isinstance(geometry, str) and geometry else "1280x760",
         "text": text if isinstance(text, str) else "",
@@ -53,12 +58,15 @@ def normalize_state(state):
         "language": language,
         "range_start": range_start,
         "range_end": range_end,
+        "sort_column": sort_column,
+        "sort_reverse": sort_reverse,
     }
 
 
 def make_session_state(
     geometry, text, counts, learned, current_tab, theme_name, scale, source_path,
     translation_dictionary, language="en", range_start=1, range_end=None,
+    sort_column="count", sort_reverse=True,
 ):
     return {
         "geometry": geometry,
@@ -73,23 +81,25 @@ def make_session_state(
         "language": language,
         "range_start": range_start,
         "range_end": range_end,
+        "sort_column": sort_column,
+        "sort_reverse": sort_reverse,
     }
 
 
-def load_state():
+def load_state(state_file=STATE_FILE):
     try:
-        with open(STATE_FILE, "r", encoding="utf-8") as file:
+        with open(state_file, "r", encoding="utf-8") as file:
             data = json.load(file)
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError, json.JSONDecodeError):
         return {}
 
 
-def save_state(state):
-    temporary_path = STATE_FILE + ".tmp"
+def save_state(state, state_file=STATE_FILE):
+    temporary_path = state_file + ".tmp"
     with open(temporary_path, "w", encoding="utf-8") as file:
         json.dump(state, file, ensure_ascii=False, indent=2)
-    os.replace(temporary_path, STATE_FILE)
+    os.replace(temporary_path, state_file)
 
 
 def read_word_table(path):

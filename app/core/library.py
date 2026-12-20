@@ -42,31 +42,32 @@ class WordLibrary:
                 scope=None):
         translations = translations or {}
         if tab == "learned":
-            pool = ((word, self.counts[word]) for word in self.learned)
+            pool = [(word, self.counts[word]) for word in self.learned]
         elif scope is not None:
-            pool = (
+            pool = [
                 (word, scope[word]) for word in scope
                 if word in self.counts and word not in self.learned
-            )
+            ]
         else:
-            pool = (
+            pool = [
                 (word, count) for word, count in self.counts.items()
                 if word not in self.learned
-            )
+            ]
         query = query.strip().casefold()
         if query:
-            pool = (
+            pool = [
                 (word, count) for word, count in pool
                 if query in word.casefold()
                 or query in translations.get(word, "").casefold()
-            )
+            ]
         if sort == "word":
             return sorted(pool, key=lambda item: item[0], reverse=reverse)
         if sort == "translation":
             key = lambda item: (translations.get(item[0], "").casefold(), item[0])
             return sorted(pool, key=key, reverse=reverse)
-        by_word = sorted(pool, key=lambda item: item[0])
-        return sorted(by_word, key=lambda item: item[1], reverse=reverse)
+        pool.sort(key=lambda item: item[0])
+        pool.sort(key=lambda item: item[1], reverse=reverse)
+        return pool
 
     def mark_learned(self, words):
         self.learned.update(word for word in words if word in self.counts)
@@ -86,11 +87,17 @@ class WordLibrary:
     def tab_entries(self, tab="all", translations=None):
         return self.entries(tab, translations=translations, sort="count", reverse=True)
 
-    def totals(self, tab="all", query="", translations=None, scope=None):
-        visible = self.entries(tab, query, translations, scope=scope)
+    def totals(self, tab="all", query="", translations=None, scope=None,
+               visible_occurrences=None):
+        if visible_occurrences is None:
+            visible = self.entries(tab, query, translations, scope=scope)
+            visible_occurrences = sum(count for _, count in visible)
+            visible_words = len(visible)
+        else:
+            visible_words = None
         return {
-            "visible_words": len(visible),
-            "visible_occurrences": sum(count for _, count in visible),
+            "visible_words": visible_words,
+            "visible_occurrences": visible_occurrences,
             "total_words": len(self.counts),
             "total_occurrences": sum(self.counts.values()),
             "learned_words": len(self.learned),
