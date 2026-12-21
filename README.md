@@ -6,13 +6,7 @@ The application runs entirely on your computer. It has no network service, telem
 
 ### Install on macOS
 
-On macOS 14 or newer, quit EnText and run the same command in Terminal to install or update to the latest release from the **redster51/entextLocal** fork.
-
-```bash
-curl -fsSL https://github.com/redster51/entextLocal/releases/latest/download/get-macos.sh | /bin/bash
-```
-
-[Review the installer](https://github.com/redster51/entextLocal/blob/qt-macos/get-macos.sh) before running it. It selects a package by CPU and verifies its SHA-256 checksum. If the release has no matching binary, it builds the release source locally.
+On macOS 14 or newer, quit EnText and open **Releases** in this repository. Copy the one-line Terminal command from the newest stable **EnText for macOS** release (tag `macos-vX.Y.Z`). Run the same command to update. The [installer](get-macos.sh) chooses the correct CPU package and checks its SHA-256 checksum. If the release has no matching binary, it builds the release source locally.
 
 For a downloaded ZIP, open Terminal in the extracted package or source directory and run the local installer.
 
@@ -179,7 +173,7 @@ The Info button near the source editor contains an application overview, usage i
   - `qml/` — QML components: `Main.qml`, `LeftPanel.qml`, `RightPanel.qml`, `VocabularyRow.qml`, `LineRangeSlider.qml`, `SourceContextMenu.qml`, `TranslationPopup.qml`, `InfoDialog.qml`, `MessageDialog.qml`, `FileDialogHost.qml`, `WaitingOverlay.qml`, shared controls, and speaker icon assets.
 - `app/styles/stylesheet.py` — palette lookup and scaled QML metrics for each theme and zoom level.
 - `resources/dicts/` — bundled dictionary index/data pairs and upstream notices.
-- `main.spec` — existing one-file PyInstaller configuration.
+- `main.spec` — the desktop PyInstaller configuration.
 - `macos.spec` — PyInstaller configuration for the macOS app bundle.
 - `install-macos.sh` — install a Mac package or build and install from source.
 
@@ -206,9 +200,25 @@ Python 3.10 or later is required (Simplemma 2.0). All document parsers and `PyMu
 
 Dictionary resources are resolved from `resources/dicts` relative to the project (or `_MEIPASS/resources` in packaged builds). The development session file `state.json` is resolved relative to the current working directory.
 
+### Publishing an update
+
+The [macOS workflow](.github/workflows/macos.yml) runs on pushes to `qt-macos` in a fork, and to `qt` or the default branch `main` in the upstream repository. The workflow, scripts and installer are versioned together. Enable Actions in the target repository and allow the workflow to create tags and releases with its built-in `GITHUB_TOKEN`. No personal token, custom secret or repository variable is required.
+
+1. Merge the changes into the target Qt branch. In a repository without a Mac release, adding `macos.spec` sets the initial version without publishing it. Existing releases and tags stay in the repository that published them.
+2. To release, increase `version="X.Y.Z"` in `macos.spec`, commit and push. Both native builds must pass before publication. Test archives are available under **Actions** for seven days. If GitHub cannot allocate a Mac, use **Re-run failed jobs** on that run.
+3. The workflow checks the current branch tip, skips older or already released versions, and creates `macos-vX.Y.Z` at the tested commit. It uploads both app ZIPs, the source ZIP, `SHA256SUMS` and an installer bound to this repository. A separate desktop release keeps the repository-wide **Latest** link. Mac updates select the highest stable `macos-vX.Y.Z` and ignore drafts, prereleases and other platforms.
+
+After moving to another repository, copy its new install command once. An existing command continues to use its original repository. Switching repositories preserves the saved session. If an upload fails, inspect unpublished drafts and existing tags before retrying.
+
+### Building the Mac ZIP locally
+
+On macOS, run `bash install-macos.sh --package` from a clean checkout. It writes the assets for this CPU to `dist/release/` and leaves the installed app untouched. Run `bash get-macos.sh OWNER/REPOSITORY` with the GitHub project name to test a published release from a checkout.
+
+The Mac spec includes the QML interface, dictionaries, lemmatizer data and native speech plugin. Verify startup, translation lookup, document extraction, speech, the window close button, ⌘Q and session restoration. Use a separate test account for bundle tests or a temporary working directory for source tests.
+
 ### Verification
 
-GitHub Actions verifies the macOS packages on Apple Silicon and Intel for pushes to `qt-macos` in the redster51/entextLocal fork. The package checks cover archive checksums, installation, session preservation, code signatures, bundled resources and QML startup. They do not exercise Windows or Linux.
+GitHub Actions verifies the macOS packages on Apple Silicon and Intel. The package checks cover archive checksums, installation, session preservation, code signatures, bundled resources and QML startup. They do not exercise Windows or Linux.
 
 After Python changes, syntax-check all files:
 
@@ -226,26 +236,19 @@ Exercise affected helpers directly without constructing the UI, using temporary 
 
 ### PyInstaller build
 
-To build the Mac app without installing it, run these commands on macOS with the project environment set up.
+Build from the project virtual environment using the checked-in spec:
 
 ```bash
-.venv/bin/python -m pip install pyinstaller==6.22.3
-.venv/bin/pyinstaller --clean --noconfirm macos.spec
-open dist/EnText.app
+.venv/bin/pyinstaller --clean --noconfirm main.spec
 ```
 
-The Mac spec includes `resources/dicts/`, `app/ui/qml/`, dictionary support files for LemmInflect and Simplemma, and the NumPy import used by the lemmatizer's pickled models. The PySide6 hooks include the Qt libraries, QML plugins and native speech plugin.
+`main.spec` bundles:
 
-The original `main.spec` is retained for existing workflows. It still points at the older `dicts/` layout and does not list the Qt interface assets. Use `macos.spec` for the Mac package.
+- Application modules discovered through `main.py`.
+- `resources/` (bundled dictionaries) and `app/ui/qml/` (QML components and assets).
+- LemmInflect resource files and Simplemma `.plzma` language dictionaries.
+- Required PDF, DOCX, EPUB, RTF, and HTML parser packages.
+- NumPy through PyInstaller's hooks, including the `numpy.core.multiarray` compatibility import required by LemmInflect's pickled models.
+- QML-related PySide6 modules and pyttsx3 speech drivers.
 
-Verify startup, translation lookup, document extraction, speech, the window close button, ⌘Q and session restoration. Use a separate test account for bundle tests or a temporary working directory for source tests.
-
-### Publishing an update
-
-In the **redster51/entextLocal** fork, change `version="X.Y.Z"` in `macos.spec` to a higher three-part version, commit the change with the release code and push the commit to `qt-macos`. No local Mac build or manual tag is needed.
-
-[GitHub Actions](https://github.com/redster51/entextLocal/actions) builds both Mac packages on every push to this branch. When both tests pass, the release job checks that the commit is still the branch tip and the version is newer than the latest release. It creates tag `macos-vX.Y.Z` at that commit and publishes both ZIPs, the source ZIP, `SHA256SUMS` and `get-macos.sh` as the latest release. The install command stays the same.
-
-For a test build, leave the version unchanged. The packages are available as workflow artifacts for seven days. The job skips older versions and superseded commits. If a release upload fails, inspect unpublished drafts and existing tags before retrying. The workflow never replaces a published release.
-
-For local packaging on a Mac, run `bash install-macos.sh --package` from a clean checkout. This creates assets for the current CPU in `dist/release/` and leaves the installed app untouched.
+Verify startup, translation lookup, the waiting overlay, and every document format on each target operating system. Launch packaged builds from a writable directory so the session can be saved.
