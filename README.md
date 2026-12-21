@@ -105,6 +105,8 @@ Notes:
 
 The complete session is saved only during normal window close. It includes source text, word counts, learned words, interface settings, source path, selected dictionary, and the selected source line range.
 
+On startup the window appears immediately with a waiting overlay that reports progress (`Restoring session…`, `Loading dictionary…`, `Preparing dictionary`). Session state and the dictionary are loaded on a background thread, and source text and translations are restored in small steps so the interface stays responsive. Closing the app before startup finishes exits without saving.
+
 **The source text in `state.json` may be sensitive.** Do not share or commit that file unless you are comfortable sharing its contents. Both `state.json` and `state.json.tmp` are excluded from Git.
 
 The Info button near the source editor contains an application overview, usage instructions, and shortcuts.
@@ -113,7 +115,7 @@ The Info button near the source editor contains an application overview, usage i
 
 ### Project structure
 
-- `main.py` — entry point: sets the Qt Quick `Basic` style, creates the QML application window, service, and controller.
+- `main.py` — entry point: sets the Qt Quick `Basic` style, shows the QML application window with the waiting overlay, starts the background session/dictionary loader, applies saved window settings, and then creates the controller.
 - `app/config.py` — application name, resource paths (`resources/dicts`), and session file name.
 - `app/core/` — Qt-free domain logic:
   - `documents.py` — document decoding, HTML cleanup, text extraction, word regular expressions.
@@ -125,7 +127,7 @@ The Info button near the source editor contains an application overview, usage i
   - `speech.py` — pyttsx3 pronunciation on a daemon thread, silent no-op when unavailable.
   - `windowing.py` — Windows titlebar tinting with a no-op fallback elsewhere.
   - `services.py` — `EnTextService` facade over vocabulary, translations, documents, and storage.
-- `app/controllers/main_controller.py` — application state, signal wiring, dialogs, document-open worker thread, and session persistence.
+- `app/controllers/main_controller.py` — application state, signal wiring, dialogs, startup and document-open worker threads, staged startup restoration, and session persistence.
 - `app/ui/` — QML bridge objects and the QML interface:
   - `main_window.py` — `MainWindow` host for `QQmlApplicationEngine` and window-level intents.
   - `source_panel.py` — source editor bridge (source text, highlights, range, dictionary selector).

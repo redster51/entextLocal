@@ -34,6 +34,13 @@ def _english_lemmatizer():
     return _LEMMATIZER
 
 
+def preload_lemmatizer():
+    try:
+        _english_lemmatizer()
+    except Exception:
+        pass
+
+
 def available_dictionaries():
     dictionaries = []
     try:
@@ -239,16 +246,21 @@ class TranslationManager:
             self._lemma_cache[key] = cached
         return cached
 
+    def _short(self, word):
+        key = (self.dictionary_name, word)
+        short = self._short_cache.get(key)
+        if short is None:
+            short = short_translation(self._entry(word)[1] or "")
+            self._short_cache[key] = short
+        return short
+
+    def warm(self, words):
+        for word in words:
+            self._short(word)
+
     def update(self, words):
-        dictionary_name = self.dictionary_name
-        cache = self._short_cache
         translations = {}
         for word in words:
-            key = (dictionary_name, word)
-            short = cache.get(key)
-            if short is None:
-                short = short_translation(self._entry(word)[1] or "")
-                cache[key] = short
-            translations[word] = short
+            translations[word] = self._short(word)
         self.translations = translations
         return translations

@@ -6,7 +6,7 @@ ApplicationWindow {
     id: win
     objectName: "mainWindow"
 
-    visible: true
+    visible: false
     width: 1280
     height: 760
     minimumWidth: 960
@@ -23,26 +23,28 @@ ApplicationWindow {
 
     WheelHandler {
         acceptedModifiers: Qt.ControlModifier
+        enabled: !dialogs.busy
         onWheel: function(event) {
             app.zoomWheel(event.angleDelta.y)
         }
     }
 
-    Shortcut { sequences: ["Ctrl+O"]; onActivated: source.openDocument() }
-    Shortcut { sequences: ["Ctrl+S"]; onActivated: vocabulary.exportTable() }
-    Shortcut { sequences: ["Ctrl+N"]; onActivated: source.newWorkspace() }
-    Shortcut { sequences: ["Ctrl+F"]; onActivated: vocabulary.focusFilter() }
-    Shortcut { sequences: ["F5"]; onActivated: source.rescanText() }
-    Shortcut { sequences: ["Esc"]; onActivated: app.escapePressed() }
-    Shortcut { sequences: ["Ctrl++", "Ctrl+="]; onActivated: app.zoomIn() }
-    Shortcut { sequences: ["Ctrl+-"]; onActivated: app.zoomOut() }
-    Shortcut { sequences: ["Ctrl+0"]; onActivated: app.zoomReset() }
+    Shortcut { sequences: ["Ctrl+O"]; enabled: !dialogs.busy; onActivated: source.openDocument() }
+    Shortcut { sequences: ["Ctrl+S"]; enabled: !dialogs.busy; onActivated: vocabulary.exportTable() }
+    Shortcut { sequences: ["Ctrl+N"]; enabled: !dialogs.busy; onActivated: source.newWorkspace() }
+    Shortcut { sequences: ["Ctrl+F"]; enabled: !dialogs.busy; onActivated: vocabulary.focusFilter() }
+    Shortcut { sequences: ["F5"]; enabled: !dialogs.busy; onActivated: source.rescanText() }
+    Shortcut { sequences: ["Esc"]; enabled: !dialogs.busy; onActivated: app.escapePressed() }
+    Shortcut { sequences: ["Ctrl++", "Ctrl+="]; enabled: !dialogs.busy; onActivated: app.zoomIn() }
+    Shortcut { sequences: ["Ctrl+-"]; enabled: !dialogs.busy; onActivated: app.zoomOut() }
+    Shortcut { sequences: ["Ctrl+0"]; enabled: !dialogs.busy; onActivated: app.zoomReset() }
 
     Item {
         id: mainRoot
         objectName: "mainRoot"
         anchors.fill: parent
         anchors.margins: app.palette.contentMargin
+        enabled: !dialogs.busy
 
         ColumnLayout {
             anchors.fill: parent

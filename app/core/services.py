@@ -4,7 +4,7 @@ Owns the vocabulary and translation state and exposes Qt-free operations used by
 the controller: document scanning, CSV import/export, session persistence, and
 vocabulary actions.
 """
-from . import documents, storage
+from . import documents, storage, translations
 from .library import WordLibrary
 from .translations import TranslationManager, short_translation
 
@@ -42,6 +42,12 @@ class EnTextService:
 
     def update_translations(self):
         return self.translator.update(self.library.counts)
+
+    def warm_translations(self, words):
+        self.translator.warm(words)
+
+    def preload_lemmatizer(self):
+        translations.preload_lemmatizer()
 
     @property
     def translations(self):

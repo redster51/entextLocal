@@ -6,10 +6,32 @@ from datetime import datetime
 from PySide6.QtCore import QEventLoop, QObject, QThread, QTimer, Signal, Slot
 
 from ..config import STATE_FILE
+from ..core import storage
 from ..core.documents import WORD_CHAR_RE
 from ..core.localization import tr
+from ..core.services import EnTextService
 from ..core.speech import speak
 from ..styles.stylesheet import palette_for
+
+
+WARM_BATCH_SIZE = 300
+
+
+class StartupWorker(QThread):
+    stateLoaded = Signal(object)
+    serviceReady = Signal(object)
+    failed = Signal(object)
+
+    def run(self):
+        try:
+            state = storage.normalize_state(storage.load_state())
+            self.stateLoaded.emit(state)
+            service = EnTextService(state=state)
+            service.preload_lemmatizer()
+        except BaseException as error:
+            self.failed.emit(error)
+            return
+        self.serviceReady.emit(service)
 
 
 class DocumentExtractWorker(QThread):
@@ -62,11 +84,39 @@ class MainController(QObject):
         self._range_text_cache = None
         self._worker = None
         self._pending_path = None
+        self._startup_pending = False
+        self._warm_queue = []
 
         self._connect_signals()
         self._initial_setup()
+
+    def start(self):
+        self._startup_pending = True
+        QTimer.singleShot(0, self._startup_begin_restore)
+
+    def _startup_begin_restore(self):
+        self.dialogs.set_busy(True, self._tr("Restoring session…"))
+        QTimer.singleShot(0, self._startup_restore_session)
+
+    def _startup_restore_session(self):
         self._restore_state()
+        self.dialogs.set_busy(True, self._tr("Preparing dictionary"))
+        self._warm_queue = list(self.service.counts)
+        QTimer.singleShot(0, self._startup_warm_translations)
+
+    def _startup_warm_translations(self):
+        if not self._warm_queue:
+            QTimer.singleShot(0, self._startup_finish)
+            return
+        chunk = self._warm_queue[:WARM_BATCH_SIZE]
+        del self._warm_queue[:WARM_BATCH_SIZE]
+        self.service.warm_translations(chunk)
+        QTimer.singleShot(0, self._startup_warm_translations)
+
+    def _startup_finish(self):
         self._refresh()
+        self._startup_pending = False
+        self.dialogs.set_busy(False)
         QTimer.singleShot(100, self._show_startup_warning)
 
     # ------------------------------------------------------------------
@@ -1023,5 +1073,9 @@ class MainController(QObject):
             )
 
     def _on_close(self):
+        if self._startup_pending:
+            self.dialogs.set_busy(False)
+            self.window.finish_close()
+            return
         self._save_state()
         self.window.finish_close()

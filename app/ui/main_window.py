@@ -54,6 +54,8 @@ class MainWindow(QObject):
         self._allow_close = False
         self._root = None
 
+        self.dialogs.set_busy(True, self._texts["Restoring session…"])
+
         self._engine = QQmlApplicationEngine(self)
         context = self._engine.rootContext()
         context.setContextProperty("app", self)
