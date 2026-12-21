@@ -87,6 +87,9 @@ Item {
                             font.pixelSize: root.pal.fontEditor
                             padding: root.pal.editorPad
                             text: ""
+                            ContextMenu.menu: SourceContextMenu {
+                                editor: sourceEditor
+                            }
                             onTextEdited: root.sb.sourceTextEdited(text)
                             Component.onCompleted: {
                                 text = root.sb.sourceText

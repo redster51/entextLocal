@@ -28,6 +28,7 @@ The application runs entirely on your computer. It has no network service, telem
 - Sort and filter vocabulary by word, frequency, or translation.
 - Click a word to highlight its occurrences in the source text; repeated clicks cycle through matches.
 - Open complete dictionary entries for translated words.
+- Right-click the source editor to open the context menu: standard editing actions plus **Speak selection**, which pronounces the selected text aloud (disabled when nothing is selected).
 - Click the speaker icon at the start of a row to hear the word pronounced aloud.
 - Hovering a table row tints it; hovering a translation underlines it.
 - Group vocabulary rows by lemma with the **Group by lemmas** button. Group rows look like ordinary rows, with an expand/collapse arrow in the new first column and the member count in parentheses after the lemma. Clicking the arrow expands or collapses the group; clicking the **I know** / **Move back** action on a group applies it to every word in the group. Lemmas with only a single word remain ordinary rows without an arrow.
@@ -132,7 +133,7 @@ The Info button near the source editor contains an application overview, usage i
   - `dialogs.py` — translation popup, info dialog, message dialogs, file dialog, waiting overlay bridge.
   - `vocabulary_model.py` — `QAbstractListModel` exposing word rows to QML.
   - `source_highlighter.py` — `QSyntaxHighlighter` painting occurrence highlights in the source editor.
-  - `qml/` — QML components: `Main.qml`, `LeftPanel.qml`, `RightPanel.qml`, `VocabularyRow.qml`, `LineRangeSlider.qml`, `TranslationPopup.qml`, `InfoDialog.qml`, `MessageDialog.qml`, `FileDialogHost.qml`, `WaitingOverlay.qml`, shared controls, and speaker icon assets.
+  - `qml/` — QML components: `Main.qml`, `LeftPanel.qml`, `RightPanel.qml`, `VocabularyRow.qml`, `LineRangeSlider.qml`, `SourceContextMenu.qml`, `TranslationPopup.qml`, `InfoDialog.qml`, `MessageDialog.qml`, `FileDialogHost.qml`, `WaitingOverlay.qml`, shared controls, and speaker icon assets.
 - `app/styles/stylesheet.py` — palette lookup and scaled QML metrics for each theme and zoom level.
 - `resources/dicts/` — bundled dictionary index/data pairs and upstream notices.
 - `main.spec` — one-file, windowed PyInstaller configuration.

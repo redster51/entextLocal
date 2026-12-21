@@ -20,6 +20,7 @@ class SourcePanelBridge(QObject):
     rangePreviewRequested = Signal(int, int, int)
     rangeCommitted = Signal(int, int)
     rangeResetRequested = Signal()
+    speakTextRequested = Signal(str)
 
     # controller -> QML notifications
     sourceTextChanged = Signal()
@@ -114,6 +115,11 @@ class SourcePanelBridge(QObject):
     @Slot()
     def rangeReset(self):
         self.rangeResetRequested.emit()
+
+    @Slot(str)
+    def speakText(self, text):
+        if text:
+            self.speakTextRequested.emit(text)
 
     @Slot(QObject)
     def attachDocument(self, document_object):

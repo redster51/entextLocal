@@ -88,6 +88,7 @@ class MainController(QObject):
         self.source.rangePreviewRequested.connect(self._on_range_preview)
         self.source.rangeCommitted.connect(self._on_range_commit)
         self.source.rangeResetRequested.connect(self._on_range_reset)
+        self.source.speakTextRequested.connect(speak)
 
         self.vocabulary.tabSelected.connect(self.switch_tab)
         self.vocabulary.filterEdited.connect(self._on_query_changed)

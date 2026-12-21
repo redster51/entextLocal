@@ -123,6 +123,7 @@ RUSSIAN = {
     "Filter words": "Фильтр слов",
     "Clear filter": "Очистить фильтр",
     "Speaker: {word}": "Произнести «{word}»",
+    "Speak selection": "Озвучить выделенное",
     "Source text": "Исходный текст",
     "Vocabulary": "Словарь",
     "Dictionary": "Словарь",

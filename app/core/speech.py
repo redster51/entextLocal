@@ -13,6 +13,9 @@ def speak(text):
     """Pronounce text off the UI thread; silently no-op when unavailable."""
     if not pyttsx3 or not text:
         return
+    text = text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ").strip()
+    if not text:
+        return
     threading.Thread(target=_speak, args=(text,), daemon=True).start()
 
 
