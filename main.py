@@ -1,6 +1,8 @@
 import sys
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
+from PySide6.QtQuick import QQuickWindow
 from PySide6.QtQuickControls2 import QQuickStyle
 
 from app.config import APP_NAME
@@ -12,10 +14,14 @@ from app.ui.main_window import MainWindow
 
 def main():
     QQuickStyle.setStyle("Basic")
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.Round
+    )
     app = QGuiApplication(sys.argv)
     app.setApplicationName(APP_NAME)
-
-    # app.setAttribute(QGuiApplication.AA_UseHighDpiPixmaps);
+    QQuickWindow.setTextRenderType(
+        QQuickWindow.TextRenderType.NativeTextRendering
+    )
 
     window = MainWindow()
     state = {"language": "en"}
