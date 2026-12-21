@@ -208,7 +208,7 @@ Dictionary resources are resolved from `resources/dicts` relative to the project
 
 ### Verification
 
-There is no automated test suite or configured linter, formatter, type-checker, or CI.
+GitHub Actions verifies the macOS packages on Apple Silicon and Intel for pushes to `qt-macos` in the redster51/entextLocal fork. The package checks cover archive checksums, installation, session preservation, code signatures, bundled resources and QML startup. They do not exercise Windows or Linux.
 
 After Python changes, syntax-check all files:
 
@@ -242,9 +242,10 @@ Verify startup, translation lookup, document extraction, speech, the window clos
 
 ### Publishing an update
 
-1. Bump the version in `macos.spec` and commit the release changes. Start from a clean checkout of that commit on a Mac.
-2. Run `bash install-macos.sh --package` to build the app and create release assets under `dist/release/`. This mode leaves the installed app untouched.
-3. For a second CPU, build the same commit on a matching Mac and include its ZIP and checksum. Keep a single source ZIP and one checksum per archive.
-4. Create a GitHub Release targeting the commit, upload `get-macos.sh`, `SHA256SUMS`, `EnText-source.zip` and the architecture-specific ZIPs, then publish it as the latest release.
+In the **redster51/entextLocal** fork, change `version="X.Y.Z"` in `macos.spec` to a higher three-part version, commit the change with the release code and push the commit to `qt-macos`. No local Mac build or manual tag is needed.
 
-The public command stays the same across releases. Packaging can run on a macOS GitHub Actions runner.
+[GitHub Actions](https://github.com/redster51/entextLocal/actions) builds both Mac packages on every push to this branch. When both tests pass, the release job checks that the commit is still the branch tip and the version is newer than the latest release. It creates tag `macos-vX.Y.Z` at that commit and publishes both ZIPs, the source ZIP, `SHA256SUMS` and `get-macos.sh` as the latest release. The install command stays the same.
+
+For a test build, leave the version unchanged. The packages are available as workflow artifacts for seven days. The job skips older versions and superseded commits. If a release upload fails, inspect unpublished drafts and existing tags before retrying. The workflow never replaces a published release.
+
+For local packaging on a Mac, run `bash install-macos.sh --package` from a clean checkout. This creates assets for the current CPU in `dist/release/` and leaves the installed app untouched.

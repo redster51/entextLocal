@@ -1,0 +1,111 @@
+name: EnText for macOS
+
+on:
+  push:
+    branches: [qt-macos]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'redster51/entextLocal' && !github.event.deleted
+    name: Build and test ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Package EnText
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          bash -n get-macos.sh
+          bash install-macos.sh --package
+      - name: Verify the archive, install and launch
+        run: bash .github/scripts/check-macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Publish new macOS versions
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: entext-macos-release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: macos-*
+          path: packages
+      - name: Verify both packages and prepare release assets
+        run: |
+          for arch in arm64 x86_64; do
+            (cd "packages/macos-$arch" && sha256sum --check SHA256SUMS)
+          done
+          cmp packages/macos-arm64/version-arm64 packages/macos-x86_64/version-x86_64
+          cmp packages/macos-arm64/get-macos.sh packages/macos-x86_64/get-macos.sh
+          mkdir release
+          cp packages/macos-arm64/{get-macos.sh,EnText-source.zip,EnText-macOS-arm64.zip} release/
+          cp packages/macos-x86_64/EnText-macOS-x86_64.zip release/
+          cd release
+          sha256sum *.zip > SHA256SUMS
+      - name: Publish only a newer version from the current branch tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="$(cat packages/macos-arm64/version-arm64)"
+          number='(0|[1-9][0-9]*)'
+          semver="^$number\.$number\.$number$"
+          [[ "$version" =~ $semver ]] || { echo "Invalid bundle version"; exit 1; }
+          tag="macos-v$version"
+          repo="repos/$GH_REPO"
+          head="$(gh api "$repo/branches/qt-macos" --jq .commit.sha)"
+          latest="$(gh api "$repo/releases/latest" --jq .tag_name)"
+          [[ "$latest" == macos-v* && "${latest#macos-v}" =~ $semver ]] || {
+            echo "Unexpected latest release: $latest. Check manually before publishing."
+            exit 1
+          }
+          if [[ "$head" != "$GITHUB_SHA" || "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$latest" ]]; then
+            echo "Skipping $tag. Latest is $latest and qt-macos is at $head." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          refs="$(gh api "$repo/git/matching-refs/tags/$tag" --jq '.[].ref')"
+          if grep -Fxq "refs/tags/$tag" <<< "$refs"; then
+            echo "Tag $tag already exists. Inspect it before publishing."
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          For macOS 14 or newer on Apple Silicon and Intel. Quit EnText, then install or update in Terminal.
+
+          ```bash
+          curl -fsSL https://github.com/redster51/entextLocal/releases/latest/download/get-macos.sh | /bin/bash
+          ```
+
+          Open `~/Applications/EnText.app`. Updates preserve the saved session.
+          For offline installation, extract the ZIP for your CPU and run `bash install-macos.sh` inside it.
+          The apps are ad hoc signed and have not been notarized by Apple.
+          NOTES
+          printf '\n[Changes since %s](%s/%s/compare/%s...%s)\n' "$latest" "$GITHUB_SERVER_URL" "$GH_REPO" "$latest" "$tag" >> notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --latest --title "EnText $version for macOS" \
+            --notes-file notes.md release/get-macos.sh release/SHA256SUMS release/*.zip
