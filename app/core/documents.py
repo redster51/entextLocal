@@ -65,7 +65,7 @@ def _extract_pdf(path):
 
     parts = []
     with pymupdf.open(path) as document:
-        for page in document.pages:
+        for page in document.pages():
             try:
                 parts.append(page.get_text() or "")
             except Exception:
