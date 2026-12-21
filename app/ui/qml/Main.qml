@@ -70,10 +70,6 @@ ApplicationWindow {
                         isPrimary: true
                         onClicked: source.openDocument()
                     }
-                    AppButton {
-                        text: app.texts["New workspace"]
-                        onClicked: source.newWorkspace()
-                    }
                     AppComboBox {
                         id: dictionaryCombo
                         width: Math.min(280 * app.palette.scale, mainRoot.width)

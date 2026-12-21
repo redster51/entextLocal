@@ -127,7 +127,23 @@ The Info button near the source editor contains an application overview, usage i
   - `speech.py` — pyttsx3 pronunciation on a daemon thread, silent no-op when unavailable.
   - `windowing.py` — Windows titlebar tinting with a no-op fallback elsewhere.
   - `services.py` — `EnTextService` facade over vocabulary, translations, documents, and storage.
-- `app/controllers/main_controller.py` — application state, signal wiring, dialogs, startup and document-open worker threads, staged startup restoration, and session persistence.
+- `app/controllers/` — the application controller layer:
+  - `main_controller.py` — thin composition root that creates the focused controllers, exposes `start()`, and wires QML bridge and window signals.
+  - `app_state.py` — shared application state (`AppState`) and translation helper.
+  - `source_range.py` — source line-range bounds, text caching, and range mutation.
+  - `occurrences.py` — pure word-occurrence search over source text.
+  - `workers.py` — background session/dictionary startup worker and document extraction worker.
+  - `prompts.py` — blocking message/file dialog prompts and application info dialog.
+  - `source_controller.py` — source text updates, dirty state, source stats, and line-range workflows.
+  - `vocabulary_presenter.py` — vocabulary refresh pipeline, tab labels, sorting headings, stats, and selection UI.
+  - `vocabulary_controller.py` — tab, filter, sort, grouping, selection, row actions, and Escape handling.
+  - `dictionary_controller.py` — dictionary labels, switching, and startup dictionary warning.
+  - `appearance_controller.py` — palette/theme, language switching, and zoom.
+  - `occurrence_controller.py` — word click occurrence cycling, highlights, and scrolling.
+  - `document_controller.py` — open/rescan document, new workspace, and extraction worker flow.
+  - `csv_controller.py` — CSV import and export workflows.
+  - `startup_controller.py` — initial UI setup and staged session restore/prewarm startup.
+  - `session_controller.py` — session state saving and close handling.
 - `app/ui/` — QML bridge objects and the QML interface:
   - `main_window.py` — `MainWindow` host for `QQmlApplicationEngine` and window-level intents.
   - `source_panel.py` — source editor bridge (source text, highlights, range, dictionary selector).
@@ -146,10 +162,10 @@ The normal data flow is:
 document or edited source
     -> documents.extract_words()
     -> WordLibrary
-    -> MainController -> VocabularyModel -> QML ListView
+    -> VocabularyPresenter -> VocabularyModel -> QML ListView
 ```
 
-Keep document parsing, vocabulary logic, translation management, localization, and storage independent of Qt. QML views call bridge slots and emit signals; `MainController` owns application state and updates the bridge/model.
+Keep document parsing, vocabulary logic, translation management, localization, and storage independent of Qt. QML views call bridge slots and emit signals; `AppState` owns shared UI state, focused controllers update the bridges/model, and `MainController` wires signals and composes the pieces.
 
 ### Development setup
 

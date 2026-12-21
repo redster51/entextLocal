@@ -4,7 +4,8 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuickControls2 import QQuickStyle
 
 from app.config import APP_NAME
-from app.controllers.main_controller import MainController, StartupWorker
+from app.controllers.main_controller import MainController
+from app.controllers.workers import StartupWorker
 from app.core import localization
 from app.ui.main_window import MainWindow
 
@@ -13,6 +14,8 @@ def main():
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+
+    # app.setAttribute(QGuiApplication.AA_UseHighDpiPixmaps);
 
     window = MainWindow()
     state = {"language": "en"}
