@@ -187,6 +187,7 @@ class TranslationManager:
         self.translations = {}
         self._entry_cache = {}
         self._lemma_cache = {}
+        self._short_cache = {}
         self.error = None
         if dictionary_name:
             self.full_translations, self.error = load_translations(dictionary_name)
@@ -212,6 +213,7 @@ class TranslationManager:
         self.translations = {}
         self._entry_cache.clear()
         self._lemma_cache.clear()
+        self._short_cache.clear()
         self.error = None
         return None
 
@@ -238,8 +240,15 @@ class TranslationManager:
         return cached
 
     def update(self, words):
-        self.translations = {
-            word: short_translation(self._entry(word)[1] or "")
-            for word in words
-        }
-        return self.translations
+        dictionary_name = self.dictionary_name
+        cache = self._short_cache
+        translations = {}
+        for word in words:
+            key = (dictionary_name, word)
+            short = cache.get(key)
+            if short is None:
+                short = short_translation(self._entry(word)[1] or "")
+                cache[key] = short
+            translations[word] = short
+        self.translations = translations
+        return translations
