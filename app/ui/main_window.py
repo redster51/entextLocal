@@ -1,7 +1,8 @@
 """QML application window host and window-level bridge."""
 import re
+import sys
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtQml import QQmlApplicationEngine
 
 from ..config import qml_dir
@@ -173,4 +174,15 @@ class MainWindow(QObject):
         self._allow_close = True
         self.allowCloseChanged.emit()
         if self._root is not None:
-            self._root.close()
+            if sys.platform == "darwin":
+                # Cocoa ignores a nested close during QML's onClosing handler.
+                QTimer.singleShot(0, self.close)
+            else:
+                self._root.close()
+
+    def dispose(self):
+        # Release QML while its context objects are still alive.
+        import shiboken6
+
+        self._root = None
+        shiboken6.delete(self._engine)

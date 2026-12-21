@@ -83,7 +83,7 @@ Item {
                             selectedTextColor: root.pal.text
                             wrapMode: TextEdit.Wrap
                             selectByMouse: true
-                            font.family: "Consolas"
+                            font.family: Qt.platform.pluginName === "cocoa" ? "Menlo" : "Consolas"
                             font.pixelSize: root.pal.fontEditor
                             padding: root.pal.editorPad
                             text: ""

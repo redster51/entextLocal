@@ -1,3 +1,5 @@
+import sys
+
 from PySide6.QtCore import QEventLoop
 
 
@@ -69,4 +71,6 @@ class PromptHandler:
         content = "\n\n".join(
             f"{tr(heading)}\n{tr(body)}" for heading, body in sections
         )
+        if sys.platform == "darwin":
+            content = content.replace("Ctrl+", "⌘").replace("Ctrl ", "⌘ ")
         self.dialogs.show_info(tr("Info"), content)

@@ -4,6 +4,30 @@ EnText is a local desktop application for building a frequency-sorted vocabulary
 
 The application runs entirely on your computer. It has no network service, telemetry, or database.
 
+### Install on macOS
+
+On macOS 14 or newer, quit EnText and run the same command in Terminal to install or update to the latest release from the **redster51/entextLocal** fork.
+
+```bash
+curl -fsSL https://github.com/redster51/entextLocal/releases/latest/download/get-macos.sh | /bin/bash
+```
+
+[Review the installer](https://github.com/redster51/entextLocal/blob/qt-macos/get-macos.sh) before running it. It selects a package by CPU and verifies its SHA-256 checksum. If the release has no matching binary, it builds the release source locally.
+
+For a downloaded ZIP, open Terminal in the extracted package or source directory and run the local installer.
+
+```bash
+bash install-macos.sh
+```
+
+Open `~/Applications/EnText.app` in Finder. To update, quit EnText and run the same command in the new package. The installer checks the application identity and signature before replacing an older copy. It requires no administrator privileges.
+
+- **Prebuilt package** — use the package for your Mac's CPU. It includes the app, Python, Qt and the dictionaries. Installation works offline. A local build has an ad hoc signature and is not notarized by Apple.
+- **Source checkout** — the installer builds for the current architecture in a temporary environment. It uses Python 3.13 if available. Otherwise it downloads a checksum-verified uv executable and uses it to provision a temporary Python. Source builds require an internet connection and Apple's command line build tools.
+- **Saved work** — the bundled app stores its session in `~/Library/Application Support/EnText/state.json`. Updates leave that file alone. Running from source continues to use the current directory.
+
+The interface starts in English. Use **RU/EN** to switch languages. On macOS, use ⌘ in place of Ctrl for the shortcuts below. The speaker buttons use the native macOS voices through Qt and follow the selected dictionary language.
+
 ### Keyboard shortcuts
 
 | Shortcut | Action |
@@ -40,7 +64,7 @@ The application runs entirely on your computer. It has no network service, telem
 
 ### Running the application
 
-The application saves `state.json` in its current working directory when it closes normally. Launching from a read-only directory prevents session saving.
+Source runs and the Windows and Linux builds save `state.json` in their current working directory on normal close. Launch them from a writable directory.
 
 To run from source, use Python 3.10 or later:
 
@@ -124,7 +148,7 @@ The Info button near the source editor contains an application overview, usage i
   - `storage.py` — session normalization, JSON persistence, and CSV reading/writing.
   - `localization.py` — English interface strings and Russian translations.
   - `theme.py` — light and dark color palettes.
-  - `speech.py` — pyttsx3 pronunciation on a daemon thread, silent no-op when unavailable.
+  - `speech.py` — the existing pyttsx3 pronunciation path for Windows and Linux.
   - `windowing.py` — Windows titlebar tinting with a no-op fallback elsewhere.
   - `services.py` — `EnTextService` facade over vocabulary, translations, documents, and storage.
 - `app/controllers/` — the application controller layer:
@@ -145,6 +169,7 @@ The Info button near the source editor contains an application overview, usage i
   - `startup_controller.py` — initial UI setup and staged session restore/prewarm startup.
   - `session_controller.py` — session state saving and close handling.
 - `app/ui/` — QML bridge objects and the QML interface:
+  - `macos_speech.py` — speech for rows and selected text through Qt's Darwin voice engine.
   - `main_window.py` — `MainWindow` host for `QQmlApplicationEngine` and window-level intents.
   - `source_panel.py` — source editor bridge (source text, highlights, range, dictionary selector).
   - `vocabulary_panel.py` — vocabulary panel bridge and model operations.
@@ -154,7 +179,9 @@ The Info button near the source editor contains an application overview, usage i
   - `qml/` — QML components: `Main.qml`, `LeftPanel.qml`, `RightPanel.qml`, `VocabularyRow.qml`, `LineRangeSlider.qml`, `SourceContextMenu.qml`, `TranslationPopup.qml`, `InfoDialog.qml`, `MessageDialog.qml`, `FileDialogHost.qml`, `WaitingOverlay.qml`, shared controls, and speaker icon assets.
 - `app/styles/stylesheet.py` — palette lookup and scaled QML metrics for each theme and zoom level.
 - `resources/dicts/` — bundled dictionary index/data pairs and upstream notices.
-- `main.spec` — one-file, windowed PyInstaller configuration.
+- `main.spec` — existing one-file PyInstaller configuration.
+- `macos.spec` — PyInstaller configuration for the macOS app bundle.
+- `install-macos.sh` — install a Mac package or build and install from source.
 
 The normal data flow is:
 
@@ -175,7 +202,7 @@ python3 -m venv .venv
 .venv/bin/python main.py
 ```
 
-Python 3.10 or later is required (Simplemma 2.0). All document parsers and `PyMuPDF` are regular application imports and included in packaged builds. `pyttsx3` powers the speaker icons; it is imported defensively in `speech.py`, so the app still runs when it or a speech driver is missing.
+Python 3.10 or later is required (Simplemma 2.0). All document parsers and `PyMuPDF` are regular application imports and included in packaged builds. On Windows and Linux, `pyttsx3` is imported defensively in `speech.py`. On macOS, PySide6 Addons supplies Qt TextToSpeech and pulls in the Qt Essentials modules.
 
 Dictionary resources are resolved from `resources/dicts` relative to the project (or `_MEIPASS/resources` in packaged builds). The development session file `state.json` is resolved relative to the current working directory.
 
@@ -199,19 +226,25 @@ Exercise affected helpers directly without constructing the UI, using temporary 
 
 ### PyInstaller build
 
-Build from the project virtual environment using the checked-in spec:
+To build the Mac app without installing it, run these commands on macOS with the project environment set up.
 
 ```bash
-.venv/bin/pyinstaller --clean --noconfirm main.spec
+.venv/bin/python -m pip install pyinstaller==6.22.3
+.venv/bin/pyinstaller --clean --noconfirm macos.spec
+open dist/EnText.app
 ```
 
-`main.spec` bundles:
+The Mac spec includes `resources/dicts/`, `app/ui/qml/`, dictionary support files for LemmInflect and Simplemma, and the NumPy import used by the lemmatizer's pickled models. The PySide6 hooks include the Qt libraries, QML plugins and native speech plugin.
 
-- Application modules discovered through `main.py`.
-- `resources/` (bundled dictionaries) and `app/ui/qml/` (QML components and assets).
-- LemmInflect resource files and Simplemma `.plzma` language dictionaries.
-- Required PDF, DOCX, EPUB, RTF, and HTML parser packages.
-- NumPy through PyInstaller's hooks, including the `numpy.core.multiarray` compatibility import required by LemmInflect's pickled models.
-- QML-related PySide6 modules and pyttsx3 speech drivers.
+The original `main.spec` is retained for existing workflows. It still points at the older `dicts/` layout and does not list the Qt interface assets. Use `macos.spec` for the Mac package.
 
-Verify startup, translation lookup, the waiting overlay, and every document format on each target operating system. Launch packaged builds from a writable directory so the session can be saved.
+Verify startup, translation lookup, document extraction, speech, the window close button, ⌘Q and session restoration. Use a separate test account for bundle tests or a temporary working directory for source tests.
+
+### Publishing an update
+
+1. Bump the version in `macos.spec` and commit the release changes. Start from a clean checkout of that commit on a Mac.
+2. Run `bash install-macos.sh --package` to build the app and create release assets under `dist/release/`. This mode leaves the installed app untouched.
+3. For a second CPU, build the same commit on a matching Mac and include its ZIP and checksum. Keep a single source ZIP and one checksum per archive.
+4. Create a GitHub Release targeting the commit, upload `get-macos.sh`, `SHA256SUMS`, `EnText-source.zip` and the architecture-specific ZIPs, then publish it as the latest release.
+
+The public command stays the same across releases. Packaging can run on a macOS GitHub Actions runner.

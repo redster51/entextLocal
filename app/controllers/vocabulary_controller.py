@@ -1,6 +1,3 @@
-from ..core.speech import speak
-
-
 class VocabularyController:
     def __init__(self, state, service, source, vocabulary, presenter, prompts, dialogs):
         self.state = state
@@ -22,7 +19,7 @@ class VocabularyController:
         if not word:
             return
         if cell == "speaker":
-            speak(word)
+            self.vocabulary.speakRow(index)
             return
         if cell == "action":
             self.on_action_clicked(word)

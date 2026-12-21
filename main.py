@@ -61,6 +61,14 @@ def main():
         controller = MainController(window, service)
         controller.start()
 
+    def save_on_quit():
+        # The macOS application menu can quit without closing the window first.
+        if controller and not controller.state.startup_pending and not window.allowClose:
+            controller.session.save_state()
+
+    if sys.platform == "darwin":
+        app.aboutToQuit.connect(save_on_quit)
+
     window.closeRequested.connect(close_during_startup)
     worker.stateLoaded.connect(apply_window_state)
     worker.serviceReady.connect(start_controller)
@@ -70,6 +78,8 @@ def main():
     worker.start()
     exit_code = app.exec()
     worker.wait()
+    if sys.platform == "darwin":
+        window.dispose()
     sys.exit(exit_code)
 
 

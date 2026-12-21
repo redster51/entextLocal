@@ -2,7 +2,7 @@ import csv
 import json
 import os
 
-from ..config import STATE_FILE
+from ..config import MACOS_BUNDLE, STATE_FILE
 
 
 def normalize_state(state):
@@ -96,6 +96,8 @@ def load_state(state_file=STATE_FILE):
 
 
 def save_state(state, state_file=STATE_FILE):
+    if MACOS_BUNDLE and state_file == STATE_FILE:
+        os.makedirs(os.path.dirname(state_file), mode=0o700, exist_ok=True)
     temporary_path = state_file + ".tmp"
     with open(temporary_path, "w", encoding="utf-8") as file:
         json.dump(state, file, ensure_ascii=False, indent=2)

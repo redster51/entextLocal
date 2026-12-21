@@ -1,6 +1,7 @@
+import sys
+
 from PySide6.QtCore import QObject
 
-from ..core.speech import speak
 from .app_state import AppState
 from .appearance_controller import AppearanceController
 from .csv_controller import CsvController
@@ -70,6 +71,14 @@ class MainController(QObject):
         self.startup.start()
 
     def _connect_signals(self):
+        if sys.platform == "darwin":
+            from ..ui.macos_speech import MacSpeech
+
+            self._speech = MacSpeech(self.service.translator, self)
+            speak = self._speech.speak
+        else:
+            from ..core.speech import speak
+
         self.source.openDocumentRequested.connect(self.document.open_document)
         self.source.openDocumentPathRequested.connect(self.document.open_document_path)
         self.source.newWorkspaceRequested.connect(self.document.new_workspace)
