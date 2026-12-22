@@ -20,6 +20,7 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+a.datas.append(("VERSION", SPECPATH + "/VERSION", "DATA"))
 pyz = PYZ(a.pure)
 
 exe = EXE(

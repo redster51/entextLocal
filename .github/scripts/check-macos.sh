@@ -22,6 +22,9 @@ frameworks="$app/Contents/Frameworks"
 test -f "$frameworks/resources/dicts/eng-rus/eng-rus.index"
 test -f "$frameworks/PySide6/Qt/plugins/texttospeech/libqtexttospeech_speechdarwin.dylib"
 plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist" > "version-$arch"
+test "$(cat "version-$arch")" = "$(cat ../../VERSION)"
+cmp ../../VERSION "$frameworks/VERSION"
+test "$(unzip -p EnText-source.zip EnText-source/VERSION)" = "$(cat ../../VERSION)"
 
 # Run the packaged executable, not the source tree, and verify QML actually loads.
 cd "$temp"

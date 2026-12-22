@@ -1,39 +1,27 @@
 #!/bin/bash
-# Called only from the push workflow, after both Mac packages have been verified.
+# Only manual releases can reach this job, after both Mac packages pass.
 set -euo pipefail
 
-skip() {
-    echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"
-    exit 0
-}
-
-number='(0|[1-9][0-9]*)'
-semver="^$number\.$number\.$number$"
-version="$(cat packages/macos-arm64/version-arm64)"
-[[ "$version" =~ $semver ]] || { echo "Invalid bundle version"; exit 1; }
+[[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || exit 1
+[[ "$DRY_RUN" == true || "$DRY_RUN" == false ]] || exit 1
+version="$(python3 .github/scripts/version.py)"
+[[ "$version" == "$VERSION" && "$(git rev-parse HEAD)" == "$CANDIDATE" ]] || exit 1
 tag="macos-v$version"
 repo="repos/$GH_REPO"
-head="$(gh api "$repo/branches/$GITHUB_REF_NAME" --jq .commit.sha)"
-[[ "$head" == "$GITHUB_SHA" ]] || skip "Skipping $tag. $GITHUB_REF_NAME has moved."
+head="$(gh api "$repo/branches/$BRANCH" --jq .commit.sha)"
+if [[ "$head" != "$BASE" && "$head" != "$CANDIDATE" ]]; then
+    echo "$BRANCH has moved. Start a new release from its current tip."
+    exit 1
+fi
 
 # Only stable macOS releases participate in version comparison. A repository
 # may have no releases yet, or a separate set of cross-platform v* releases.
 tags="$(gh api --paginate "$repo/releases?per_page=100" \
     --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')"
 latest="$(printf '%s\n' "$tags" | sed -nE 's/^macos-v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V | tail -1)"
-if [[ -z "$latest" ]]; then
-    # Importing the workflow and macos.spec sets a baseline, not a release.
-    [[ "$BEFORE_SHA" != 0000000000000000000000000000000000000000 ]] || skip "First push of $GITHUB_REF_NAME."
-    blob="$(gh api "$repo/contents?ref=$BEFORE_SHA" --jq '.[] | select(.name == "macos.spec") | .sha')"
-    [[ -n "$blob" ]] || skip "Initial import of macos.spec. Bump the version to publish."
-    previous="$(gh api "$repo/git/blobs/$blob" --jq '.content | @base64d' |
-        sed -nE 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"([0-9.]+)".*/\1/p')"
-    [[ "$previous" =~ $semver ]] || { echo "Cannot read the previous macos.spec version"; exit 1; }
-else
-    previous="$latest"
-fi
-if [[ "$(printf '%s\n' "$previous" "$version" | sort -V | tail -1)" == "$previous" ]]; then
-    skip "Skipping $tag. The current macOS version is $previous."
+if [[ -n "$latest" && "$(printf '%s\n' "$latest" "$version" | sort -V | tail -1)" == "$latest" ]]; then
+    echo "Version $version must be newer than $latest."
+    exit 1
 fi
 
 refs="$(gh api "$repo/git/matching-refs/tags/$tag" --jq '.[].ref')"
@@ -69,5 +57,15 @@ if [[ -n "$latest" ]]; then
     printf '\n[Changes since macos-v%s](%s/compare/macos-v%s...%s)\n' "$latest" "$url" "$latest" "$tag" >> notes.md
 fi
 
-gh release create "$tag" --target "$GITHUB_SHA" --latest="$make_latest" --title "EnText $version for macOS" \
+if [[ "$DRY_RUN" == true ]]; then
+    echo "Preview of $tag on $BRANCH passed. No version, tag or release was published." | tee -a "$GITHUB_STEP_SUMMARY"
+    exit 0
+fi
+# A normal fast-forward push refuses concurrent changes. A retry of just
+# this job can resume after the version commit was successfully pushed.
+if [[ "$head" == "$BASE" ]]; then
+    gh auth setup-git
+    git push origin "$CANDIDATE:refs/heads/$BRANCH"
+fi
+gh release create "$tag" --target "$CANDIDATE" --latest="$make_latest" --title "EnText $version for macOS" \
     --notes-file notes.md release/get-macos.sh release/SHA256SUMS release/*.zip

@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 import sys
+from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files
 
@@ -9,6 +10,7 @@ if sys.platform != "darwin":
 a = Analysis(
     ["main.py"],
     datas=[
+        ("VERSION", "."),
         ("resources/dicts", "resources/dicts"),
         ("app/ui/qml", "app/ui/qml"),
         *collect_data_files("lemminflect"),
@@ -25,7 +27,7 @@ coll = COLLECT(exe, a.binaries, a.datas, name="EnText")
 app = BUNDLE(
     coll,
     name="EnText.app",
-    version="0.1.0",
+    version=(Path(SPECPATH) / "VERSION").read_text(encoding="ascii").strip(),
     bundle_identifier="org.entextlocal.EnText",
     info_plist={
         "NSHighResolutionCapable": True,
