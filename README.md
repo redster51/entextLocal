@@ -4,6 +4,8 @@ EnText is a local desktop application for building a frequency-sorted vocabulary
 
 The application runs entirely on your computer. It has no network service, telemetry, or database.
 
+For maintainers, see the [macOS release guide](RELEASING.md).
+
 ### Install on macOS
 
 On macOS 14 or newer, quit EnText and open **Releases** in this repository. Copy the one-line Terminal command from the newest stable **EnText for macOS** release (tag `macos-vX.Y.Z`). Run the same command to update. The [installer](get-macos.sh) chooses the correct CPU package and checks its SHA-256 checksum. If the release has no matching binary, it builds the release source locally.
@@ -202,21 +204,13 @@ Dictionary resources are resolved from `resources/dicts` relative to the project
 
 ### Publishing an update
 
-The root [VERSION](VERSION) file supplies the Qt application version on Windows, Linux and macOS, the Mac app bundle and the Mac release tag. The [Release workflow](.github/workflows/macos.yml) builds and publishes the two macOS ZIPs. Windows and Linux packaging remain separate.
+Follow the [macOS release guide](RELEASING.md) to choose the branch and version increment, verify the release or recover a failed run.
 
-1. Open **Actions → Release → Run workflow**. In a fork, keep the default branch selected to release `qt-macos`. In the upstream repository choose the Qt branch (`qt`, or `main` once it contains the Qt app).
-2. Choose **Patch** for a fix, **Minor** for a feature, or **Major** for a breaking change. From `1.2.3` these give `1.2.4`, `1.3.0` and `2.0.0` respectively.
-3. For a test, enable **Preview only**. This builds and verifies the proposed version without updating the repository. For a real release, leave the option unchecked and click **Run workflow**.
-
-The workflow creates a local commit changing only `VERSION`. Both Mac runners build exactly that commit. After all checks pass, a real release pushes the commit to the target branch and publishes `macos-vX.Y.Z` with both ZIPs, source code, checksums and the installer. Ordinary pushes only build and test. Test packages are available for seven days.
-
-If the branch moves during a build, start a new release. For a failed runner, choose **Re-run failed jobs** so GitHub reuses the proposed version. If publication fails after the version commit was pushed, inspect drafts and tags before retrying only the failed job. Starting a new release requests another increment.
+Open **Actions → Release → Run workflow**. Enable **Preview only** for a test. With this option unchecked, a successful run updates [VERSION](VERSION) and publishes both Mac builds. Ordinary pushes only build and test. Windows and Linux packaging remain separate.
 
 ### Moving the workflow to another repository
 
-Keep `.github/workflows/macos.yml` on the default branch so GitHub displays the manual button. The Qt branch must contain the same workflow, its scripts and `VERSION`. Enable Actions and allow its built-in `GITHUB_TOKEN` to push the version commit and create a tag and release. No personal token or custom repository variable is required. Branch protection rules still apply.
-
-Merging the files does not publish a release or copy existing tags. Once the new repository publishes its first Mac release, use its installation command. Older commands continue to follow their original repository. The installer selects the newest stable Mac version independently of other desktop releases.
+See [Set up another repository](RELEASING.md#set-up-another-repository) for the default branch, permissions and installer links.
 
 ### Building the Mac ZIP locally
 
