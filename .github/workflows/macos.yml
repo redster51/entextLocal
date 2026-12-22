@@ -1,0 +1,155 @@
+name: Release
+run-name: >-
+  ${{ github.event_name == 'push' && 'Check macOS' ||
+      (inputs.dry_run && 'Preview release' || 'Release') }} ${{ inputs.bump }} · ${{ github.ref_name }}
+
+on:
+  push:
+    branches: [qt-macos, qt, main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        required: true
+        type: choice
+        default: Patch
+        options: [Patch, Minor, Major]
+      dry_run:
+        description: Preview only (build and test without pushing or publishing)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Prepare version
+    if: >-
+      github.ref_type == 'branch' && !github.event.deleted &&
+      ((github.event.repository.fork &&
+        (github.ref_name == 'qt-macos' ||
+         (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch))) ||
+       (!github.event.repository.fork && (github.ref_name == 'qt' || github.ref_name == github.event.repository.default_branch)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.version.outputs.base }}
+      commit: ${{ steps.version.outputs.commit }}
+      version: ${{ steps.version.outputs.version }}
+      branch: ${{ steps.version.outputs.branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The fork's default branch hosts the button while Qt lives on qt-macos.
+          ref: ${{ github.event.repository.fork && github.ref_name != 'qt-macos' && 'qt-macos' || github.sha }}
+          persist-credentials: false
+      - id: version
+        env:
+          BRANCH: ${{ github.event.repository.fork && 'qt-macos' || github.ref_name }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          test -f VERSION || { echo "Choose the branch containing the Qt project and VERSION."; exit 1; }
+          bash .github/scripts/prepare-release.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/candidate.bundle
+          if-no-files-found: error
+          retention-days: 7
+
+  build:
+    name: Build and test ${{ matrix.arch }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            arch: arm64
+          - runner: macos-26-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: candidate
+          path: ${{ runner.temp }}
+      - name: Load the proposed version
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CANDIDATE: ${{ needs.plan.outputs.commit }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: bash .github/scripts/load-candidate.sh "$RUNNER_TEMP/candidate.bundle"
+      - name: Check macOS release discovery
+        run: bash .github/scripts/check-macos-releases.sh
+      - name: Package EnText
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          bash -n get-macos.sh
+          bash install-macos.sh --package
+      - name: Verify the archive, install and launch
+        run: bash .github/scripts/check-macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: ${{ inputs.dry_run && 'Preview' || 'Publish' }} ${{ needs.plan.outputs.version }}
+    if: github.event_name == 'workflow_dispatch'
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: entext-macos-release
+    env:
+      CANDIDATE: ${{ needs.plan.outputs.commit }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: packages
+      - name: Verify both packages and prepare release assets
+        run: |
+          bash .github/scripts/load-candidate.sh packages/candidate/candidate.bundle
+          for arch in arm64 x86_64; do
+            (cd "packages/macos-$arch" && sha256sum --check SHA256SUMS)
+            test "$(cat "packages/macos-$arch/version-$arch")" = "$VERSION"
+            test "$(unzip -p "packages/macos-$arch/EnText-source.zip" EnText-source/VERSION)" = "$VERSION"
+            cmp get-macos.sh "packages/macos-$arch/get-macos.sh"
+          done
+          mkdir release
+          cp packages/macos-arm64/{get-macos.sh,EnText-source.zip,EnText-macOS-arm64.zip} release/
+          cp packages/macos-x86_64/EnText-macOS-x86_64.zip release/
+          cd release
+          sha256sum *.zip > SHA256SUMS
+      - name: Check release decisions without publishing
+        run: bash .github/scripts/check-macos-publish.sh
+      - name: Check branch and release version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BASE: ${{ needs.plan.outputs.base }}
+          BRANCH: ${{ needs.plan.outputs.branch }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: bash .github/scripts/publish-macos.sh
