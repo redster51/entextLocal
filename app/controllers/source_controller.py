@@ -19,6 +19,8 @@ class SourceController:
 
     def set_source_text(self, text):
         self.source.clear_highlights()
+        self.state.last_click_word = None
+        self.source.set_status_text("")
         self.source.set_source_text(text)
         self.source.set_line_count(self.line_count(text))
         self.state.source_dirty = False
@@ -27,6 +29,8 @@ class SourceController:
 
     def on_source_edited(self):
         self.state.source_dirty = True
+        self.state.last_click_word = None
+        self.source.set_status_text("")
         self.source.clear_highlights()
         content = self.source.sourceText
         self.source.set_line_count(self.line_count(content))
@@ -43,6 +47,8 @@ class SourceController:
             name = self.state.tr("Pasted or edited text")
         else:
             name = self.state.tr("No document loaded")
+        title = os.path.splitext(name)[0] if self.state.source_path else self.state.tr("Source text")
+        self.source.set_document_info(title if content else "", self.state.source_dirty)
         range_obj = self.state.range
         if not range_obj.is_full():
             start, end = range_obj.line_bounds(content)

@@ -55,14 +55,14 @@ Item {
             ctx.lineTo(trackX, root.height)
             ctx.stroke()
             if (endFraction > startFraction) {
-                ctx.fillStyle = root.pal.accent_soft2
+                ctx.fillStyle = root.pal.scroll
                 var left = Math.max(0, trackX - root.pal.rangeSpan)
                 var right = Math.min(root.width, trackX + root.pal.rangeSpan)
                 var top = startFraction * root.height
                 var bottom = endFraction * root.height
                 ctx.fillRect(left, top, Math.max(1, right - left), Math.max(1, bottom - top))
             }
-            ctx.fillStyle = root.pal.accent
+            ctx.fillStyle = root.pal.muted
             ctx.strokeStyle = root.pal.border
             ctx.lineWidth = 1
             var handleH = root.pal.rangeHandle

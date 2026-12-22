@@ -10,20 +10,21 @@ ComboBox {
     implicitWidth: 220
 
     background: Rectangle {
-        color: pal.input
-        border.color: root.activeFocus ? pal.accent : pal.border
+        color: root.hovered ? pal.hover : "transparent"
+        border.color: root.visualFocus ? pal.accent : "transparent"
         border.width: 1
         radius: pal.radius
     }
 
     contentItem: Text {
         text: root.displayText
-        color: root.enabled ? pal.text : pal.muted
+        color: pal.muted
         font.pixelSize: pal.fontBase
+        horizontalAlignment: Text.AlignRight
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         leftPadding: pal.inputPadX
-        rightPadding: 24
+        rightPadding: pal.inputPadX * 2
     }
 
     indicator: Text {
@@ -35,7 +36,7 @@ ComboBox {
     }
 
     delegate: ItemDelegate {
-        width: root.width
+        width: root.popup.availableWidth
         contentItem: Text {
             text: modelData
             color: pal.text
@@ -45,13 +46,14 @@ ComboBox {
             leftPadding: pal.inputPadX
         }
         background: Rectangle {
-            color: highlighted ? pal.accent_soft : pal.input
+            color: parent.highlighted || parent.hovered ? pal.accent_soft : pal.input
         }
     }
 
     popup: Popup {
         y: root.height + 2
-        width: root.width
+        width: Math.max(root.width, pal.fontBase * 19)
+        x: root.width - width
         padding: 1
         background: Rectangle {
             color: pal.input

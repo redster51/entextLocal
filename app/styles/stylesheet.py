@@ -1,3 +1,5 @@
+import sys
+
 from ..config import app_root
 from ..core.theme import DARK, LIGHT
 
@@ -12,49 +14,35 @@ def scaled(value, scale):
 
 def speaker_icon_url(theme_name):
     name = "speaker_dark.png" if theme_name == "dark" else "speaker_light.png"
-    path = (app_root() / "app" / "ui" / "qml" / "assets" / name).as_posix()
-    return f"file:///{path}"
+    return (app_root() / "app" / "ui" / "qml" / "assets" / name).as_uri()
 
 
 def build_ui_palette(theme_name, scale):
-    """Return colors and scaled QML metrics for the given theme and zoom."""
-    colors = palette_for(theme_name)
-    palette = {key: value for key, value in colors.items()}
-    palette.update({
+    """Keep tools usable at minimum window size, even at 300% reading zoom."""
+    controls = max(0.85, min(1.25, scale))
+    metrics = {
+        "fontSmall": 12, "fontBase": 14, "fontHeading": 17,
+        "buttonPadX": 10, "buttonPadY": 6,
+        "inputPadX": 8, "inputPadY": 6,
+        "contentMargin": 16, "panelSpacing": 6, "editorPad": 10,
+        "radius": 6, "iconSize": 17, "toolSize": 34,
+        "rangeWidth": 14, "rangeHandle": 7, "rangeSpan": 1,
+        "rangeTrack": 2, "rangeGap": 5, "scrollBarWidth": 7,
+        "splitHandle": 5, "dialogPad": 18, "dialogWidth": 480,
+        "dialogMinHeight": 150, "popupWidth": 640, "popupHeight": 480,
+        "infoWidth": 560, "infoHeight": 660,
+    }
+    return {
+        **palette_for(theme_name),
+        **{key: scaled(value, controls) for key, value in metrics.items()},
         "scale": scale,
+        "dark": theme_name == "dark",
         "speakerIcon": speaker_icon_url(theme_name),
-        "fontSmall": scaled(9, scale),
-        "fontBase": scaled(10, scale),
-        "fontHeading": scaled(10, scale),
-        "fontEditor": scaled(11, scale),
-        "fontDialog": scaled(11, scale),
-        "rowHeight": scaled(30, scale),
-        "headerHeight": scaled(28, scale),
-        "buttonPadX": scaled(9, scale),
-        "buttonPadY": scaled(5, scale),
-        "inputPadX": scaled(7, scale),
-        "inputPadY": scaled(5, scale),
-        "contentMargin": scaled(12, scale),
-        "panelSpacing": scaled(6, scale),
-        "editorPad": scaled(8, scale),
-        "radius": scaled(4, scale),
-        "iconSize": scaled(16, scale),
-        "speakerWidth": scaled(40, scale),
-        "countWidth": scaled(95, scale),
-        "actionWidth": scaled(125, scale),
-        "rangeWidth": scaled(16, scale),
-        "rangeHandle": scaled(8, scale),
-        "rangeSpan": scaled(3, scale),
-        "rangeTrack": scaled(2, scale),
-        "rangeGap": scaled(6, scale),
-        "scrollBarWidth": scaled(10, scale),
-        "splitHandle": scaled(5, scale),
-        "dialogPad": scaled(12, scale),
-        "dialogWidth": scaled(480, scale),
-        "dialogMinHeight": scaled(150, scale),
-        "popupWidth": scaled(640, scale),
-        "popupHeight": scaled(480, scale),
-        "infoWidth": scaled(560, scale),
-        "infoHeight": scaled(660, scale),
-    })
-    return palette
+        "readerFont": "Georgia" if sys.platform in ("darwin", "win32") else "serif",
+        "fontEditor": scaled(18, scale),
+        "fontTitle": scaled(34, controls),
+        "fontWord": max(10, scaled(15, scale)),
+        "fontDialog": max(10, scaled(15, scale)),
+        "fontEntry": max(14, scaled(25, scale)),
+        "rowHeight": max(32, scaled(39, scale)),
+    }

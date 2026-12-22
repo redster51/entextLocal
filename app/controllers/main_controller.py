@@ -41,7 +41,7 @@ class MainController(QObject):
             self.state, self.window, self.source,
             self.presenter.refresh, self.dictionary.sync_ui,
         )
-        self.occurrence = OccurrenceController(self.state, self.source)
+        self.occurrence = OccurrenceController(self.state, self.source, self.service)
         self.vocabulary_controller = VocabularyController(
             self.state, self.service, self.source, self.vocabulary,
             self.presenter, self.prompts, self.dialogs,
@@ -94,6 +94,10 @@ class MainController(QObject):
         self.source.rangeCommitted.connect(self.source_controller.on_range_commit)
         self.source.rangeResetRequested.connect(self.source_controller.on_range_reset)
         self.source.speakTextRequested.connect(speak)
+        self.source.lookupRequested.connect(self.lookup_in_text)
+        self.source.occurrenceStepRequested.connect(self.occurrence.step)
+        self.source.languageToggleRequested.connect(self.source_controller.update_stats)
+        self.source.languageToggleRequested.connect(self.occurrence.update_status)
 
         self.vocabulary.tabSelected.connect(self.vocabulary_controller.switch_tab)
         self.vocabulary.filterEdited.connect(
@@ -113,6 +117,7 @@ class MainController(QObject):
         self.vocabulary.actionClicked.connect(
             self.vocabulary_controller.on_action_clicked
         )
+        self.vocabulary.undoRequested.connect(self.vocabulary_controller.undo_action)
         self.vocabulary.groupActionClicked.connect(
             self.vocabulary_controller.on_group_action_clicked
         )
@@ -145,3 +150,23 @@ class MainController(QObject):
         self.window.zoomResetRequested.connect(self.appearance.zoom_reset)
         self.window.zoomWheelRequested.connect(self.appearance.on_zoom_wheel)
         self.window.closeRequested.connect(self.session.on_close)
+
+    def lookup_in_text(self, position):
+        match = self.occurrence.word_at(position)
+        if not match:
+            return
+        word, start = match
+        if word not in self.service.counts:
+            return
+        tab = "learned" if word in self.service.learned else "all"
+        if self.state.current_tab != tab:
+            self.vocabulary_controller.switch_tab(tab)
+        index = self.vocabulary.model.reveal_word(word)
+        if index < 0 and self.state.query:
+            self.vocabulary_controller.on_query_changed("")
+            index = self.vocabulary.model.reveal_word(word)
+        if index >= 0:
+            if self.state.selected:
+                self.vocabulary_controller.clear_selection()
+            self.occurrence.jump_to_word(word, start=start)
+            self.vocabulary.revealRowRequested.emit(index)

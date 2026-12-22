@@ -1,6 +1,9 @@
 """Bridge object for the source panel widget."""
+from bisect import bisect_left
+
 import shiboken6
 from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtGui import QTextBlockFormat, QTextCursor
 from PySide6.QtQuick import QQuickTextDocument
 
 from .source_highlighter import SourceHighlighter, astral_positions, to_utf16_index
@@ -21,6 +24,8 @@ class SourcePanelBridge(QObject):
     rangeCommitted = Signal(int, int)
     rangeResetRequested = Signal()
     speakTextRequested = Signal(str)
+    lookupRequested = Signal(int)
+    occurrenceStepRequested = Signal(int)
 
     # controller -> QML notifications
     sourceTextChanged = Signal()
@@ -33,10 +38,15 @@ class SourcePanelBridge(QObject):
     selectPositionsRequested = Signal(int, int)
     clearSelectionRequested = Signal()
     scrollToPositionRequested = Signal(int)
+    documentChanged = Signal()
+    matchChanged = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._source_text = ""
+        self._title = ""
+        self._dirty = False
+        self._match = {}
         self._status_text = ""
         self._source_stats_text = ""
         self._dictionary_labels = []
@@ -104,6 +114,19 @@ class SourcePanelBridge(QObject):
     def showInfo(self):
         self.infoRequested.emit()
 
+    @Slot(int)
+    def lookupAt(self, position):
+        # TextEdit positions count UTF-16 code units, Python counts code points.
+        if position < 0:
+            return
+        astral = self._astral_positions()
+        offset = bisect_left(range(len(astral)), position, key=lambda i: astral[i] + i)
+        self.lookupRequested.emit(position - offset)
+
+    @Slot(int)
+    def stepOccurrence(self, direction):
+        self.occurrenceStepRequested.emit(direction)
+
     @Slot(int, int, int)
     def rangePreview(self, start, end, line):
         self.rangePreviewRequested.emit(start, end, line)
@@ -129,7 +152,26 @@ class SourcePanelBridge(QObject):
         self._highlighter = SourceHighlighter(
             document, self._highlight_color, self._current_color
         )
+        self._format_new_document()
         self._highlighter.set_ranges(self._highlight_ranges, self._current_highlight)
+
+    def _format_new_document(self):
+        """Set paragraph leading only on a fresh document, outside the user's undo stack."""
+        if self._highlighter is None:
+            return
+        document = self._highlighter.document()
+        if document.isUndoAvailable() or document.isRedoAvailable():
+            return
+        cursor = QTextCursor(document)
+        cursor.select(QTextCursor.SelectionType.Document)
+        paragraph = QTextBlockFormat()
+        paragraph.setLineHeight(136, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        undo_enabled = document.isUndoRedoEnabled()
+        document.setUndoRedoEnabled(False)
+        try:
+            cursor.mergeBlockFormat(paragraph)
+        finally:
+            document.setUndoRedoEnabled(undo_enabled)
 
     # ------------------------------------------------------------------
     # Properties
@@ -137,6 +179,18 @@ class SourcePanelBridge(QObject):
     @Property(str, notify=sourceTextChanged)
     def sourceText(self):
         return self._source_text
+
+    @Property(str, notify=documentChanged)
+    def documentTitle(self):
+        return self._title
+
+    @Property(bool, notify=documentChanged)
+    def dirty(self):
+        return self._dirty
+
+    @Property("QVariantMap", notify=matchChanged)
+    def matchInfo(self):
+        return self._match
 
     @Property(str, notify=statusTextChanged)
     def statusText(self):
@@ -183,11 +237,22 @@ class SourcePanelBridge(QObject):
             self._line_starts_cache = None
             self._astral_cache = None
             self.sourceTextChanged.emit()
+            self._format_new_document()
 
     def set_status_text(self, text):
         if text != self._status_text:
             self._status_text = text
             self.statusTextChanged.emit()
+
+    def set_document_info(self, title, dirty):
+        if (self._title, self._dirty) != (title, dirty):
+            self._title, self._dirty = title, dirty
+            self.documentChanged.emit()
+
+    def set_match_info(self, info):
+        if info != self._match:
+            self._match = info
+            self.matchChanged.emit()
 
     def set_source_stats_text(self, text):
         if text != self._source_stats_text:
@@ -249,6 +314,7 @@ class SourcePanelBridge(QObject):
         return utf_current[0] if utf_current else -1
 
     def clear_highlights(self):
+        self.set_match_info({})
         if not self._highlight_ranges and not self._current_highlight:
             return
         self._highlight_ranges = []

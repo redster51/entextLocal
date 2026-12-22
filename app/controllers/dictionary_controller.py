@@ -45,6 +45,8 @@ class DictionaryController:
             )
             return
         self.state.selected.clear()
+        self.source.clear_highlights()
+        self.state.last_click_word = None
         self.sync_ui()
         self.refresh()
         self.source.set_status_text(tr(

@@ -13,6 +13,17 @@ ApplicationWindow {
     minimumHeight: 600
     title: app.windowTitle
     color: app.palette.bg
+    palette.window: app.palette.card
+    palette.windowText: app.palette.text
+    palette.base: app.palette.input
+    palette.text: app.palette.text
+    palette.button: app.palette.card
+    palette.buttonText: app.palette.text
+    palette.mid: app.palette.border
+    palette.highlight: app.palette.selection
+    palette.highlightedText: app.palette.text
+    palette.toolTipBase: app.palette.card
+    palette.toolTipText: app.palette.text
 
     onClosing: function(close) {
         if (!app.allowClose) {
@@ -43,56 +54,15 @@ ApplicationWindow {
         id: mainRoot
         objectName: "mainRoot"
         anchors.fill: parent
-        anchors.margins: app.palette.contentMargin
         enabled: !dialogs.busy
 
         ColumnLayout {
             anchors.fill: parent
-            spacing: app.palette.panelSpacing
+            spacing: 0
 
-            Rectangle {
+            WorkspaceBar {
                 Layout.fillWidth: true
-                color: app.palette.card
-                radius: app.palette.radius
-                implicitHeight: headerFlow.implicitHeight + app.palette.editorPad * 2
-
-                Flow {
-                    id: headerFlow
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: app.palette.editorPad
-                    anchors.rightMargin: app.palette.editorPad
-                    spacing: app.palette.panelSpacing
-
-                    AppButton {
-                        text: app.texts["Open document"]
-                        isPrimary: true
-                        onClicked: source.openDocument()
-                    }
-                    AppComboBox {
-                        id: dictionaryCombo
-                        width: Math.min(280 * app.palette.scale, mainRoot.width)
-                        model: source.dictionaryLabels
-                        enabled: source.dictionaryLabels.length > 0
-                        onActivated: function(index) { source.selectDictionary(index) }
-                    }
-                    AppButton {
-                        text: source.languageButtonText
-                        onClicked: source.toggleLanguage()
-                    }
-                    AppButton {
-                        text: source.themeButtonText
-                        onClicked: source.toggleTheme()
-                    }
-
-                    Connections {
-                        target: source
-                        function onDictionaryChanged() {
-                            dictionaryCombo.currentIndex = source.dictionaryIndex
-                        }
-                    }
-                }
+                reader: leftPanel
             }
 
             SplitView {
@@ -103,7 +73,12 @@ ApplicationWindow {
 
                 handle: Rectangle {
                     implicitWidth: app.palette.splitHandle
-                    color: SplitHandle.pressed ? app.palette.accent : app.palette.bg
+                    color: SplitHandle.pressed || SplitHandle.hovered ? app.palette.accent_soft : app.palette.heading
+                    Rectangle {
+                        width: 1
+                        height: parent.height
+                        color: app.palette.border
+                    }
                 }
 
                 LeftPanel {
@@ -112,7 +87,7 @@ ApplicationWindow {
                     pal: app.palette
                     texts: app.texts
                     sb: source
-                    SplitView.preferredWidth: 680
+                    SplitView.preferredWidth: Math.round(split.width * 0.62)
                     SplitView.minimumWidth: 320
                 }
 
@@ -123,7 +98,7 @@ ApplicationWindow {
                     texts: app.texts
                     vb: vocabulary
                     SplitView.fillWidth: true
-                    SplitView.minimumWidth: 430
+                    SplitView.minimumWidth: Math.max(374, 342 * Math.min(app.palette.scale, 1.25))
                 }
             }
         }

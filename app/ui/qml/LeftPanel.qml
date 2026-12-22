@@ -2,150 +2,233 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Item {
+Rectangle {
     id: root
     property var pal: app.palette
     property var texts: app.texts
     property var sb: source
     property bool dropActive: false
+    property bool editMode: false
+    readonly property int inset: Math.max(25, Math.round(width * 0.065))
+    readonly property var match: sb.matchInfo
+    readonly property bool navigating: !!match.total && match.status === sb.statusText
+    color: pal.card
+    clip: true
 
-    SplitView.minimumWidth: 320
+    function toggleEdit() {
+        editMode = !editMode
+        if (editMode) sourceEditor.forceActiveFocus()
+        else root.forceActiveFocus()
+    }
 
-    Rectangle {
+    ColumnLayout {
         anchors.fill: parent
-        color: pal.card
-        radius: pal.radius
+        spacing: 0
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: pal.editorPad
-            spacing: pal.panelSpacing
+        Text {
+            visible: root.sb.documentTitle.length > 0
+            Layout.fillWidth: true
+            Layout.topMargin: root.pal.contentMargin * 2
+            Layout.bottomMargin: root.pal.contentMargin
+            Layout.leftMargin: root.inset
+            Layout.rightMargin: root.inset
+            text: root.sb.documentTitle
+            textFormat: Text.PlainText
+            color: root.pal.text
+            font.pixelSize: root.pal.fontTitle
+            font.bold: true
+            font.letterSpacing: -1
+            elide: Text.ElideMiddle
+        }
 
-            Text {
-                Layout.fillWidth: true
-                text: root.sb.statusText
-                color: root.pal.muted
-                font.pixelSize: root.pal.fontSmall
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.topMargin: root.pal.panelSpacing
+            Layout.bottomMargin: root.pal.editorPad
+
+            LineRangeSlider {
+                id: rangeSlider
+                objectName: "rangeSlider"
+                visible: root.sb.lineCount > 1 || root.sb.rangeEnd > 0 || root.sb.rangeStart > 1
+                anchors.left: parent.left
+                anchors.leftMargin: Math.round((root.inset - width) / 2)
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: root.pal.rangeWidth
+                src: root.sb
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                color: root.pal.input
-                border.color: root.dropActive ? root.pal.accent
-                            : (sourceEditor.activeFocus ? root.pal.accent : root.pal.border)
-                border.width: root.dropActive ? 2 : 1
-                radius: root.pal.radius
+            ScrollView {
+                id: sourceScroll
+                anchors.fill: parent
+                anchors.leftMargin: root.inset
+                anchors.rightMargin: root.pal.rangeGap
                 clip: true
-
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: 0
-
-                    LineRangeSlider {
-                        id: rangeSlider
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: root.pal.rangeWidth
-                        Layout.leftMargin: root.pal.rangeGap
-                        Layout.rightMargin: root.pal.editorPad * 0.3
-                        src: root.sb
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ScrollBar.vertical: ScrollBar {
+                    id: sourceScrollBar
+                    parent: sourceScroll
+                    x: sourceScroll.width - width
+                    height: sourceScroll.availableHeight
+                    policy: ScrollBar.AsNeeded
+                    contentItem: Rectangle {
+                        implicitWidth: root.pal.scrollBarWidth
+                        implicitHeight: 40
+                        visible: sourceScrollBar.size < 1
+                        radius: width / 2
+                        color: sourceScrollBar.pressed ? root.pal.muted : root.pal.scroll
                     }
-                    
-                    ScrollView {
-                        id: sourceScroll
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-
-                        ScrollBar.vertical: ScrollBar {
-                            id: sourceScrollBar
-                            parent: sourceScroll
-                            x: sourceScroll.mirrored ? 0 : sourceScroll.width - width
-                            y: sourceScroll.topPadding
-                            height: sourceScroll.availableHeight
-                            policy: ScrollBar.AsNeeded
-                            contentItem: Rectangle {
-                                implicitWidth: root.pal.scrollBarWidth
-                                implicitHeight: 40
-                                radius: root.pal.scrollBarWidth / 2
-                                color: sourceScrollBar.pressed ? root.pal.muted : root.pal.scroll
-                            }
-                        }
-
-                        TextArea {
-                            id: sourceEditor
-                            width: sourceScroll.availableWidth
-                            background: null
-                            color: root.pal.text
-                            selectionColor: root.pal.accent_soft2
-                            selectedTextColor: root.pal.text
-                            wrapMode: TextEdit.Wrap
-                            selectByMouse: true
-                            font.family: Qt.platform.pluginName === "cocoa" ? "Menlo" : "Consolas"
-                            font.pixelSize: root.pal.fontEditor
-                            padding: root.pal.editorPad
-                            text: ""
-                            ContextMenu.menu: SourceContextMenu {
-                                editor: sourceEditor
-                            }
-                            onTextEdited: root.sb.sourceTextEdited(text)
-                            Component.onCompleted: {
-                                text = root.sb.sourceText
-                                root.sb.attachDocument(sourceEditor.textDocument)
-                            }
-                        }
-                    }
-
                 }
 
+                TextArea {
+                    id: sourceEditor
+                    objectName: "sourceEditor"
+                    width: sourceScroll.availableWidth
+                    background: null
+                    color: root.pal.text
+                    selectionColor: root.pal.accent_soft2
+                    selectedTextColor: root.pal.text
+                    wrapMode: TextEdit.Wrap
+                    textFormat: TextEdit.PlainText
+                    selectByMouse: true
+                    font.family: root.pal.readerFont
+                    font.pixelSize: root.pal.fontEditor
+                    padding: 0
+                    rightPadding: root.inset - root.pal.rangeGap
+                    Accessible.name: root.texts["Source text"]
+                    ContextMenu.menu: SourceContextMenu { editor: sourceEditor }
+                    // Undo/redo and context-menu edits may only emit textChanged.
+                    property bool loading: true
+                    onTextChanged: if (!loading) root.sb.sourceTextEdited(text)
+                    Component.onCompleted: {
+                        text = root.sb.sourceText
+                        root.sb.attachDocument(sourceEditor.textDocument)
+                        loading = false
+                    }
+
+                    // A passive tap leaves native editing, drag selection and the context menu intact.
+                    TapHandler {
+                        enabled: !root.editMode && !root.sb.dirty
+                        acceptedModifiers: Qt.NoModifier
+                        onTapped: function(point, button) {
+                            if (sourceEditor.selectionStart !== sourceEditor.selectionEnd) return
+                            const p = point.position
+                            const pos = sourceEditor.positionAt(p.x, p.y)
+                            const caret = sourceEditor.positionToRectangle(pos)
+                            if (p.y >= caret.y && p.y < caret.y + caret.height
+                                    && Math.abs(p.x - caret.x) <= sourceEditor.font.pixelSize / 2)
+                                root.sb.lookupAt(pos)
+                        }
+                    }
+                }
+            }
+
+            Column {
+                anchors.centerIn: parent
+                width: parent.width - root.inset * 2
+                visible: !sourceEditor.length && !sourceEditor.activeFocus
+                spacing: root.pal.contentMargin
                 Text {
-                    anchors.centerIn: parent
-                    width: parent.width * 0.8
-                    visible: sourceEditor.text.length === 0
-                    enabled: false
+                    width: parent.width
+                    text: root.texts["Drop text here or paste it"]
+                    color: root.pal.muted
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: root.texts["Drop text here or paste it"]
-                    color: root.pal.untranslated
-                    font.pixelSize: root.pal.fontEditor
+                    font.pixelSize: root.pal.fontHeading
                 }
-
-                DropArea {
-                    anchors.fill: parent
-                    keys: ["text/uri-list"]
-                    onEntered: root.dropActive = true
-                    onExited: root.dropActive = false
-                    onDropped: function(drop) {
-                        root.dropActive = false
-                        if (drop.hasUrls && drop.urls.length > 0) {
-                            drop.acceptProposedAction()
-                            root.sb.fileDropped(drop.urls[0])
-                        }
-                    }
+                AppButton {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: root.texts["Open document"]
+                    isPrimary: true
+                    onClicked: root.sb.openDocument()
                 }
             }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: root.inset
+            Layout.rightMargin: root.inset
+            Layout.bottomMargin: root.pal.editorPad
+            spacing: 2
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: root.pal.panelSpacing
-
+                spacing: 3
+                ToolAction {
+                    objectName: "previousOccurrence"
+                    visible: root.match.total > 1
+                    glyph: "left"
+                    hint: root.texts["Previous occurrence"]
+                    onClicked: root.sb.stepOccurrence(-1)
+                }
                 Text {
-                    Layout.fillWidth: true
-                    text: root.sb.sourceStatsText
-                    color: root.pal.muted
-                    font.pixelSize: root.pal.fontSmall
+                    id: status
+                    Layout.maximumWidth: Math.max(50, root.width - root.inset * 2
+                                                   - rescan.width - (root.match.total > 1 ? 2 * root.pal.toolSize : 0) - 16)
+                    text: root.sb.dirty ? root.texts["Text changed. Press F5 to update the list."]
+                          : root.navigating ? root.match.word + "  " + root.match.index + " / " + root.match.total
+                          : root.sb.statusText
+                    textFormat: Text.PlainText
+                    color: root.sb.dirty || root.navigating ? root.pal.accent : root.pal.muted
+                    font.pixelSize: root.navigating ? root.pal.fontBase : root.pal.fontSmall
                     elide: Text.ElideRight
+                    ToolTip.visible: statusHover.hovered && (truncated || root.navigating)
+                    ToolTip.text: root.navigating ? root.sb.statusText : text
+                    HoverHandler { id: statusHover }
                 }
-                AppButton {
-                    text: root.texts["Info"]
-                    onClicked: root.sb.showInfo()
+                ToolAction {
+                    objectName: "nextOccurrence"
+                    visible: root.match.total > 1
+                    glyph: "right"
+                    hint: root.texts["Next occurrence"]
+                    onClicked: root.sb.stepOccurrence(1)
                 }
+                Item { Layout.fillWidth: true }
                 AppButton {
+                    id: rescan
+                    objectName: "rescanButton"
                     text: root.texts["Rescan text  (F5)"]
+                    isPrimary: root.sb.dirty
+                    Layout.maximumWidth: root.width * 0.50
+                    ToolTip.visible: hovered && width < implicitWidth
+                    ToolTip.text: text
                     onClicked: root.sb.rescanText()
                 }
+            }
+            Text {
+                Layout.fillWidth: true
+                text: root.sb.sourceStatsText
+                textFormat: Text.PlainText
+                color: root.pal.muted
+                font.pixelSize: root.pal.fontSmall
+                elide: Text.ElideMiddle
+                ToolTip.visible: statsHover.hovered && truncated
+                ToolTip.text: text
+                HoverHandler { id: statsHover }
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.dropActive
+        color: "transparent"
+        border.width: 2
+        border.color: root.pal.accent
+    }
+
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onEntered: root.dropActive = true
+        onExited: root.dropActive = false
+        onDropped: function(drop) {
+            root.dropActive = false
+            if (drop.hasUrls && drop.urls.length > 0) {
+                drop.acceptProposedAction()
+                root.sb.fileDropped(drop.urls[0])
             }
         }
     }
@@ -162,10 +245,14 @@ Item {
     Connections {
         target: root.sb
         function onSourceTextChanged() {
+            root.editMode = false
             if (sourceEditor.text !== root.sb.sourceText) {
+                sourceEditor.loading = true
                 sourceEditor.text = root.sb.sourceText
+                sourceEditor.loading = false
             }
         }
+        function onDocumentChanged() { if (!root.sb.dirty) root.editMode = false }
         function onScrollToPositionRequested(position) {
             Qt.callLater(function() { root.scrollToPosition(position) })
         }

@@ -29,9 +29,11 @@ class SourceHighlighter(QSyntaxHighlighter):
 
     def _update_formats(self):
         self._highlight_format = QTextCharFormat()
-        self._highlight_format.setBackground(QColor(self._highlight_color))
+        self._highlight_format.setFontUnderline(True)
+        self._highlight_format.setUnderlineColor(QColor(self._highlight_color))
         self._current_format = QTextCharFormat()
         self._current_format.setBackground(QColor(self._current_color))
+        self._current_format.setForeground(QColor("#22251d"))
 
     def set_colors(self, highlight_color, current_color):
         self._highlight_color = highlight_color
@@ -106,7 +108,7 @@ class SourceHighlighter(QSyntaxHighlighter):
             if layout is None:
                 continue
             block_start = block.position()
-            block_end = block_start + len(block.text())
+            block_end = block_start + block.length() - 1
             format_ranges = []
             for start, length, is_current in self._block_ranges(block_start, block_end):
                 format_range = QTextLayout.FormatRange()
@@ -126,7 +128,7 @@ class SourceHighlighter(QSyntaxHighlighter):
     def highlightBlock(self, text):
         block = self.currentBlock()
         block_start = block.position()
-        block_end = block_start + len(text)
+        block_end = block_start + block.length() - 1
         if not self._starts and not self._current:
             return
         ranges = self._block_ranges(block_start, block_end)
