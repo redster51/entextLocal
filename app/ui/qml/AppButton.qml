@@ -18,7 +18,7 @@ Button {
         text: root.text
         color: {
             if (!root.enabled) return root.pal.muted
-            if (root.isPrimary) return "#ffffff"
+            if (root.isPrimary) return root.pal.onAccent
             if (root.isDanger) return root.pal.danger
             if (root.isActive) return root.pal.accent
             return root.pal.text

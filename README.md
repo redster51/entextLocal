@@ -46,10 +46,10 @@ The interface starts in English. Use **RU/EN** to switch languages. On macOS, us
 - Extract words from text files, documents, ebooks, and pasted text.
 - Edit source text and rescan it without losing learned status for words that remain.
 - Sort and filter vocabulary by word, frequency, or translation.
-- Click a word to highlight its occurrences in the source text; repeated clicks cycle through matches.
+- Click a word in the source to see its dictionary row and sentence. Click the word in the list again to cycle through matches.
 - Open complete dictionary entries for translated words.
 - Right-click the source editor to open the context menu: standard editing actions plus **Speak selection**, which pronounces the selected text aloud (disabled when nothing is selected).
-- Click the speaker icon at the start of a row to hear the word pronounced aloud.
+- Click the speaker icon beside a translation to hear the word pronounced aloud.
 - Hovering a table row tints it; hovering a translation underlines it.
 - Group vocabulary rows by lemma with the **Group by lemmas** button. Group rows look like ordinary rows, with an expand/collapse arrow in the new first column and the member count in parentheses after the lemma. Clicking the arrow expands or collapses the group; clicking the **I know** / **Move back** action on a group applies it to every word in the group. Lemmas with only a single word remain ordinary rows without an arrow.
 - Mark words as learned or return them to the learning list.
@@ -74,19 +74,19 @@ On Windows, use `.venv\Scripts\python` instead of `.venv/bin/python`.
 
 ### Basic workflow
 
-1. Click **Open document**, drag a supported file onto the source editor, or paste text into the source editor.
-2. After editing the source, click **Rescan text** or press **F5**. Editing alone does not update word counts.
+1. Choose **Text → Open document**, drop a file on the reader, or paste text. **Text** also contains **New workspace**, **Import table** and **Export table**.
+2. Edit directly in the reader or click **Edit** to pause word lookup while typing. Click **Rescan text** or press **F5** to update the counts.
 3. Use **To learn** and **Learned** to switch between vocabulary groups.
-4. Type in the filter field to search both words and their loaded translations.
-5. Click a word to highlight its source occurrences. Repeated clicks cycle through matches.
+4. Click the magnifying glass or press **Ctrl+F** to search words and translations. The adjacent sort menu orders the list by word, count or translation. Choose the same field again to reverse the order.
+5. Click a word in the reader or list to see it in context. The arrows below the text move between occurrences. The yellow marker shows the current match and underlines show other matches.
 6. Click a translation cell to open its complete dictionary entry. The popup closes when you click outside it, press **Escape**, or use **Close**.
-7. Select words and mark them learned, return them to the learning list, or remove them.
+7. Click a check mark to move a word to **Learned**, or the return arrow to move it back. **Undo** reverses the last single-word move while available. Selecting rows reveals bulk actions below the list.
 
 You can select multiple table rows with Ctrl/Shift modifiers or by pressing the left mouse button and dragging across rows. Dragging does not open translations or trigger source navigation.
 
 ### Dictionaries
 
-The dictionary dropdown in the toolbar controls translation lookup. It is separate from the **RU/EN** interface-language button. The toolbar sits above both panels; panel-specific controls (Info and Rescan on the source side; tabs, filter, and CSV buttons on the vocabulary side) stay inside each panel and wrap when the window is narrow or zoomed in.
+The dictionary dropdown in the toolbar controls translation lookup. The **RU/EN** button changes the interface language. Use **Aa** to adjust zoom and the moon or sun to switch themes. EnText restores these settings on the next launch.
 
 Thirteen source-to-Russian dictionaries are bundled under `resources/dicts`: Catalan, Czech, German, Greek, English, French, Italian, Japanese, Dutch, Polish, Spanish, Swedish, and Chinese.
 
@@ -129,7 +129,7 @@ On startup the window appears immediately with a waiting overlay that reports pr
 
 **The source text in `state.json` may be sensitive.** Do not share or commit that file unless you are comfortable sharing its contents. Both `state.json` and `state.json.tmp` are excluded from Git.
 
-The Info button near the source editor contains an application overview, usage instructions, and shortcuts.
+The **Info** button in the toolbar contains an application overview, usage instructions, and shortcuts.
 
 ## For developers
 
@@ -226,6 +226,12 @@ After Python changes, syntax-check all files:
 
 ```bash
 .venv/bin/python -B -c "import ast, pathlib; [ast.parse(p.read_text(encoding='utf-8')) for p in list(pathlib.Path('.').glob('*.py')) + list(pathlib.Path('app').rglob('*.py'))]"
+```
+
+Run the integration tests with an isolated session and the offscreen QML backend.
+
+```bash
+.venv/bin/python -B -m unittest discover -s tests -v
 ```
 
 To smoke-test without a display, run with the offscreen QML backend:

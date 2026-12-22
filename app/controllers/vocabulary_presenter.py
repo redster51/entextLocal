@@ -19,6 +19,10 @@ class VocabularyPresenter:
             self.state.sort_column, self.state.sort_reverse, scope,
         )
         visible_words = {word for word, _count in entries}
+        if self.source.matchInfo and self.state.last_click_word not in visible_words:
+            self.source.clear_highlights()
+            self.source.set_status_text("")
+            self.state.last_click_word = None
         self.state.selected.intersection_update(visible_words)
         self.state.rows_data = entries
         action_label = tr(
@@ -99,7 +103,7 @@ class VocabularyPresenter:
         tr = self.state.tr
         if not self.service.counts:
             self.vocabulary.set_stats_text(tr("Your word list is empty"))
-            self.vocabulary.set_empty_text(tr("Drop text here or paste it"))
+            self.vocabulary.set_empty_text(tr("Words will appear here after scanning."))
             return
         translations = self.service.translations
         totals = self.service.totals(

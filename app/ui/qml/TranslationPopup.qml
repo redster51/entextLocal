@@ -12,8 +12,8 @@ Popup {
     focus: true
     visible: dlg.translationVisible
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    width: Math.min(pal.popupWidth * pal.scale, (parent ? parent.width : 800) - pal.contentMargin * 2)
-    height: Math.min(pal.popupHeight * pal.scale, (parent ? parent.height : 600) - pal.contentMargin * 2)
+    width: Math.min(pal.popupWidth, (parent ? parent.width : 800) - pal.contentMargin * 2)
+    height: Math.min(pal.popupHeight, (parent ? parent.height : 600) - pal.contentMargin * 2)
     x: Math.round(((parent ? parent.width : 0) - width) / 2)
     y: Math.round(((parent ? parent.height : 0) - height) / 2)
 

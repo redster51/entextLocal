@@ -26,6 +26,9 @@ class VocabularyPanelBridge(QObject):
     removeSelectedRequested = Signal()
     selectAllRequested = Signal()
     groupingRequested = Signal()
+    revealRowRequested = Signal(int)
+    undoRequested = Signal()
+    undoChanged = Signal()
 
     # controller -> QML notifications
     tabChanged = Signal()
@@ -54,6 +57,7 @@ class VocabularyPanelBridge(QObject):
         self._can_clear = False
         self._can_remove = False
         self._grouped = False
+        self._undo_word = ""
 
     # ------------------------------------------------------------------
     # Controller-facing model helpers
@@ -69,7 +73,21 @@ class VocabularyPanelBridge(QObject):
         return self._model.rowCount()
 
     def set_model_rows(self, rows):
+        self.set_undo_word("")
         self._model.set_rows(rows)
+
+    def set_undo_word(self, word):
+        if self._undo_word != word:
+            self._undo_word = word
+            self.undoChanged.emit()
+
+    @Property(str, notify=undoChanged)
+    def undoWord(self):
+        return self._undo_word
+
+    @Slot()
+    def undoAction(self):
+        self.undoRequested.emit()
 
     def set_selected_words(self, selected_words):
         self._model.set_selected_words(selected_words)

@@ -12,8 +12,8 @@ Popup {
     focus: true
     visible: dlg.infoVisible
     closePolicy: Popup.CloseOnEscape
-    width: Math.min(pal.infoWidth * pal.scale, (parent ? parent.width : 800) - pal.contentMargin * 2)
-    height: Math.min(pal.infoHeight * pal.scale, (parent ? parent.height : 600) - pal.contentMargin * 2)
+    width: Math.min(pal.infoWidth, (parent ? parent.width : 800) - pal.contentMargin * 2)
+    height: Math.min(pal.infoHeight, (parent ? parent.height : 600) - pal.contentMargin * 2)
     x: Math.round(((parent ? parent.width : 0) - width) / 2)
     y: Math.round(((parent ? parent.height : 0) - height) / 2)
 

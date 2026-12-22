@@ -70,6 +70,10 @@ class VocabularyController:
         self.presenter.update_selection_ui()
 
     def toggle_grouping(self):
+        if self.source.matchInfo:
+            self.source.set_status_text("")
+        self.source.clear_highlights()
+        self.state.last_click_word = None
         self.state.grouped = not self.state.grouped
         self.state.selected.clear()
         self.vocabulary.set_grouped(self.state.grouped)
@@ -126,7 +130,22 @@ class VocabularyController:
             self.service.mark_unlearned([word])
         self.state.selected.discard(word)
         self.refresh()
+        self.vocabulary.set_undo_word(word)
         self.source.set_status_text(self.state.tr("Updated '{word}'.", word=word))
+
+    def undo_action(self):
+        word = self.vocabulary.undoWord
+        if not word:
+            return
+        if self.state.current_tab == "all":
+            self.service.mark_unlearned([word])
+        else:
+            self.service.mark_learned([word])
+        self.refresh()
+        self.source.set_status_text("")
+        index = self.vocabulary.model.reveal_word(word)
+        if index >= 0:
+            self.vocabulary.revealRowRequested.emit(index)
 
     def on_group_action_clicked(self, words):
         words = {word for word in words if word}
@@ -213,3 +232,7 @@ class VocabularyController:
             self.clear_search()
         else:
             self.clear_selection()
+            if self.source.matchInfo:
+                self.source.clear_highlights()
+                self.source.set_status_text("")
+                self.state.last_click_word = None

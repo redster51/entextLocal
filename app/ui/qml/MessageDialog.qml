@@ -14,7 +14,7 @@ Popup {
     closePolicy: Popup.NoAutoClose
     width: Math.min(
         (parent ? parent.width : 800) - pal.contentMargin * 2,
-        Math.max(pal.dialogWidth * pal.scale, textColumn.implicitWidth + pal.dialogPad * 2)
+        Math.max(pal.dialogWidth, textColumn.implicitWidth + pal.dialogPad * 2)
     )
     height: Math.min(
         (parent ? parent.height : 600) - pal.contentMargin * 2,

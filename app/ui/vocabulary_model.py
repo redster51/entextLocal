@@ -201,8 +201,13 @@ class VocabularyModel(QAbstractListModel):
         last = -1
         for row_index, row in enumerate(self._rows):
             if row.get("kind") == "group":
-                continue
-            selected = row["word"] in selected_words
+                members = self._groups[row["word"]]
+                if not row["expanded"]:
+                    for member in members:
+                        member["selected"] = member["word"] in selected_words
+                selected = all(member["word"] in selected_words for member in members)
+            else:
+                selected = row["word"] in selected_words
             if row["selected"] != selected:
                 row["selected"] = selected
                 if first == -1:
@@ -217,6 +222,19 @@ class VocabularyModel(QAbstractListModel):
         if 0 <= row < len(self._rows):
             return self._rows[row]["word"]
         return ""
+
+    def reveal_word(self, word):
+        """Resolve a real word, including a member of a collapsed lemma."""
+        for index, row in enumerate(self._rows):
+            if row.get("kind") == "group":
+                for offset, member in enumerate(self._groups[row["word"]], start=1):
+                    if member["word"] == word:
+                        if not row["expanded"]:
+                            self.toggle_group(index)
+                        return index + offset
+            elif row["word"] == word:
+                return index
+        return -1
 
     def is_group(self, row):
         return (

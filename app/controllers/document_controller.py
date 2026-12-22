@@ -152,6 +152,7 @@ class DocumentController(QObject):
             return
         self.state.selected.clear()
         self.state.source_dirty = False
+        self.state.last_click_word = None
         self.source.clear_highlights()
         self.source.set_line_count(self.source_controller.line_count(text))
         self.source_controller.update_stats()
